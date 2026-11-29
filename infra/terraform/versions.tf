@@ -16,8 +16,13 @@ terraform {
     }
   }
 
-  # State is stored locally in terraform.tfstate by default. It contains the database URL and
-  # the origin secret, so keep it private (it is git-ignored). For a team, use an S3 backend.
+  # State lives in the S3 bucket created by infra/bootstrap. The bucket and region are passed at
+  # init time: terraform init -backend-config="bucket=<state bucket>" -backend-config="region=<region>"
+  backend "s3" {
+    key          = "pos-lite/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {

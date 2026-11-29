@@ -1,0 +1,222 @@
+# One-time setup, applied by hand with local state (see README, "Deploy (Serverless)"):
+#   - an S3 bucket for the main stack's Terraform state
+#   - GitHub Actions OIDC trust, so the deploy workflow needs no stored AWS keys
+#   - the IAM role the workflow assumes, limited to this project's resources
+
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+variable "aws_region" {
+  type    = string
+  default = "ap-southeast-1"
+}
+
+variable "project_name" {
+  description = "Must match project_name of infra/terraform."
+  type        = string
+  default     = "pos-lite"
+}
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository allowed to deploy."
+  type        = string
+}
+
+variable "github_branch" {
+  description = "Only workflow runs on this branch may assume the deploy role."
+  type        = string
+  default     = "main"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Set to false if the account already has the token.actions.githubusercontent.com provider."
+  type        = bool
+  default     = true
+}
+
+variable "database_url_parameter" {
+  description = "Must match database_url_parameter of infra/terraform."
+  type        = string
+  default     = "/pos-lite/database-url"
+}
+
+provider "aws" {
+  region = var.aws_region
+
+  default_tags {
+    tags = {
+      Project = var.project_name
+    }
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  account_id = data.aws_caller_identity.current.account_id
+  prefix     = var.project_name
+}
+
+# ---------- Terraform state bucket ----------
+
+resource "aws_s3_bucket" "state" {
+  bucket_prefix = "${local.prefix}-tfstate-"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_versioning" "state" {
+  bucket = aws_s3_bucket.state.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "state" {
+  bucket                  = aws_s3_bucket.state.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# ---------- GitHub Actions OIDC ----------
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count          = var.create_github_oidc_provider ? 1 : 0
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  count = var.create_github_oidc_provider ? 0 : 1
+  url   = "https://token.actions.githubusercontent.com"
+}
+
+locals {
+  github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+}
+
+data "aws_iam_policy_document" "deploy_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.github_oidc_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"]
+    }
+  }
+}
+
+resource "aws_iam_role" "deploy" {
+  name                 = "${local.prefix}-github-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.deploy_trust.json
+  max_session_duration = 3600
+}
+
+# What `terraform apply` of infra/terraform needs, limited to resources named after the project
+# where the AWS service supports it (CloudFront does not, so it is account-wide).
+data "aws_iam_policy_document" "deploy" {
+  statement {
+    sid       = "TerraformState"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.state.arn]
+  }
+  statement {
+    sid       = "TerraformStateObjects"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.state.arn}/${local.prefix}/*"]
+  }
+  statement {
+    sid       = "Lambda"
+    actions   = ["lambda:*"]
+    resources = ["arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.prefix}-*"]
+  }
+  statement {
+    sid = "LambdaRole"
+    actions = [
+      "iam:GetRole", "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssumeRolePolicy",
+      "iam:TagRole", "iam:UntagRole", "iam:PassRole",
+      "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:ListAttachedRolePolicies",
+      "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+    ]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.prefix}-api"]
+  }
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:*"]
+    resources = ["arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.prefix}-*"]
+  }
+  statement {
+    sid       = "LogsDescribe"
+    actions   = ["logs:DescribeLogGroups", "logs:ListTagsForResource"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "WebBucket"
+    actions   = ["s3:*"]
+    resources = ["arn:aws:s3:::${local.prefix}-web-*", "arn:aws:s3:::${local.prefix}-web-*/*"]
+  }
+  statement {
+    sid       = "CloudFront"
+    actions   = ["cloudfront:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "ReadDatabaseUrlForMigrations"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${trimprefix(var.database_url_parameter, "/")}"]
+  }
+}
+
+resource "aws_iam_role_policy" "deploy" {
+  name   = "deploy-${local.prefix}"
+  role   = aws_iam_role.deploy.id
+  policy = data.aws_iam_policy_document.deploy.json
+}
+
+# ---------- Outputs: copy these into GitHub repository variables ----------
+
+output "state_bucket" {
+  description = "GitHub variable TF_STATE_BUCKET"
+  value       = aws_s3_bucket.state.bucket
+}
+
+output "deploy_role_arn" {
+  description = "GitHub variable AWS_DEPLOY_ROLE_ARN"
+  value       = aws_iam_role.deploy.arn
+}
+
+output "aws_region" {
+  description = "GitHub variable AWS_REGION"
+  value       = var.aws_region
+}

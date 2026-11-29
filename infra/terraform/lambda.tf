@@ -26,6 +26,26 @@ resource "aws_iam_role_policy_attachment" "api_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  database_url_parameter_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.database_url_parameter, "/")}"
+}
+
+# Read the database URL at cold start. The default aws/ssm KMS key allows decryption through SSM.
+data "aws_iam_policy_document" "api_ssm" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = [local.database_url_parameter_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "api_ssm" {
+  name   = "read-database-url"
+  role   = aws_iam_role.api.id
+  policy = data.aws_iam_policy_document.api_ssm.json
+}
+
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/aws/lambda/${var.project_name}-api"
   retention_in_days = 14
@@ -50,16 +70,20 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      NODE_ENV         = "production"
-      NODE_OPTIONS     = "--enable-source-maps"
-      DATABASE_URL     = var.database_url
-      PG_POOL_MAX      = "2"
-      ORIGIN_SECRET    = random_password.origin_secret.result
-      CLIENT_IP_HEADER = "cloudfront-viewer-address"
+      NODE_ENV               = "production"
+      NODE_OPTIONS           = "--enable-source-maps"
+      DATABASE_URL_SSM_PARAM = var.database_url_parameter
+      PG_POOL_MAX            = "2"
+      ORIGIN_SECRET          = random_password.origin_secret.result
+      CLIENT_IP_HEADER       = "cloudfront-viewer-address"
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.api, aws_iam_role_policy_attachment.api_logs]
+  depends_on = [
+    aws_cloudwatch_log_group.api,
+    aws_iam_role_policy_attachment.api_logs,
+    aws_iam_role_policy.api_ssm,
+  ]
 }
 
 resource "aws_lambda_function_url" "api" {

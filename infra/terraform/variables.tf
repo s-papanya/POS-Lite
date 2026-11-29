@@ -15,10 +15,13 @@ variable "project_name" {
   }
 }
 
-variable "database_url" {
-  description = "PostgreSQL connection string, e.g. Neon's pooled URL (…-pooler…/neondb?sslmode=require)."
+variable "database_url_parameter" {
+  description = <<-EOT
+    Name of the SSM Parameter Store SecureString holding the PostgreSQL connection string
+    (e.g. Neon's pooled URL). Created by hand so the secret never enters Terraform state.
+  EOT
   type        = string
-  sensitive   = true
+  default     = "/pos-lite/database-url"
 }
 
 variable "lambda_memory_mb" {

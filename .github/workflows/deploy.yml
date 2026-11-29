@@ -1,0 +1,69 @@
+# Deploys to AWS (Lambda + CloudFront + S3) on every push to main.
+# One-time setup is described in README, "Deploy (Serverless)". Repository variables used:
+#   AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET, AWS_REGION (outputs of infra/bootstrap)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job assume the AWS role through OIDC (no stored AWS keys)
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+      DATABASE_URL_PARAM: /pos-lite/database-url
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build and check
+        run: |
+          npm run build
+          npm run lint -w apps/frontend
+          npm run typecheck -w apps/backend
+          npm run build:lambda -w apps/backend
+
+      - name: AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Migrations run before the new code goes live; they only ever add to the schema.
+      - name: Database migrations
+        run: |
+          DATABASE_URL="$(aws ssm get-parameter --name "$DATABASE_URL_PARAM" --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::$DATABASE_URL"
+          DATABASE_URL="$DATABASE_URL" npm run db:migrate
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform apply
+        working-directory: infra/terraform
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${AWS_REGION}"
+          terraform apply -input=false -auto-approve \
+            -var="aws_region=${AWS_REGION}" \
+            -var="database_url_parameter=${DATABASE_URL_PARAM}"
+          echo "### Deployed: $(terraform output -raw site_url)" >> "$GITHUB_STEP_SUMMARY"

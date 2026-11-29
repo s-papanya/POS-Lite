@@ -35,6 +35,11 @@ Money is stored as `NUMERIC(12,2)`, sent over the API as decimal strings, and su
 ## Project Structure
 
 ```text
+infra/
+├── bootstrap/             # one-time: Terraform state bucket + GitHub OIDC deploy role
+├── terraform/             # Lambda, S3, CloudFront (applied by .github/workflows/deploy.yml)
+└── cloudfront/            # CloudFront Function (SPA routing)
+deploy/                    # Docker Compose stack for a single server (Lightsail)
 apps/
 ├── backend/
 │   ├── database/
@@ -112,6 +117,10 @@ Log in as the admin and add other accounts (e.g. for Mom) in Settings → ผู
 | `NODE_ENV` | — | Set to `production` to mark the session cookie `Secure` (requires HTTPS) |
 | `FRONTEND_DIST` | — | Path to the built frontend (`apps/frontend/dist`). When set, the API server also serves the web app on the same port. |
 | `TRUST_PROXY` | `loopback` | Express "trust proxy" setting; `1` when running behind one reverse proxy (as in the Docker setup) |
+| `PG_POOL_MAX` | `10` | Max database connections per process (2 on Lambda) |
+| `ORIGIN_SECRET` | — | If set, `/api` requests must send it in `X-Origin-Verify` (CloudFront adds it on AWS) |
+| `CLIENT_IP_HEADER` | — | Header holding the real client IP from a trusted CDN (`cloudfront-viewer-address` on AWS) |
+| `DATABASE_URL_SSM_PARAM` | — | Lambda only: SSM parameter to read `DATABASE_URL` from at cold start |
 
 The Docker credentials above are for local development only. Use a real password in any deployed database. Do not commit `.env` files.
 
@@ -132,6 +141,41 @@ Run from the repository root.
 To change the schema, add a new file such as `apps/backend/database/migrations/002_<name>.sql`. Never edit a migration that has already been applied.
 
 There is no automated test suite yet.
+
+## Deploy (Serverless on AWS, recommended)
+
+This option costs almost nothing for light use (a few requests a day) because nothing runs while the app is idle:
+
+- **CloudFront** serves the web app from a private **S3** bucket and forwards `/api/*` to a **Lambda** function URL. Pages and API share one HTTPS address (`https://xxxx.cloudfront.net`).
+- **Lambda** runs the same Express app (`apps/backend/src/lambda.ts`). It reads the database URL from **SSM Parameter Store** at cold start, so the secret never appears in Terraform state.
+- **Neon** provides the PostgreSQL database. Its free plan includes 1 GB, and the database sleeps when unused.
+- **Terraform** (`infra/`) describes the AWS resources. **GitHub Actions** deploys on every push to `main` through OIDC, so no AWS keys are stored in GitHub.
+
+Expected cost: about $0–1/month. Lambda, CloudFront and SSM standard parameters stay within their free tiers at this volume, and S3 costs cents. The first request after a quiet period takes about 1–3 s while Lambda and Neon wake up. Login rate limiting is kept in memory per Lambda instance, so it is looser than on a single server.
+
+### One-time setup
+
+1. **Database.** Create a project at [neon.com](https://neon.com) in the AWS Singapore region. Copy the **pooled** connection string (Connect → Connection pooling on). It looks like `postgresql://…@ep-…-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
+2. **Store the URL in SSM** (AWS CLI, logged in as an admin of your AWS account):
+   ```sh
+   aws ssm put-parameter --region ap-southeast-1 --name /pos-lite/database-url --type SecureString --value '<neon pooled URL>'
+   ```
+3. **Bootstrap** the state bucket and the GitHub deploy role, once and from your own machine. This stack keeps its small state locally in `infra/bootstrap`, so don't lose that folder's `terraform.tfstate`.
+   ```sh
+   cd infra/bootstrap
+   terraform init
+   terraform apply -var='github_repository=s-papanya/POS-Lite'
+   ```
+   The repository name must match GitHub's spelling exactly. If your AWS account already has a GitHub OIDC provider, add `-var='create_github_oidc_provider=false'`.
+4. **GitHub variables.** In the repository, go to Settings → Secrets and variables → Actions → **Variables** and add `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` and `AWS_REGION` with the values printed by step 3. These are not secrets.
+5. **Deploy.** Merge to `main`, or run the **Deploy** workflow manually. The workflow builds, checks, runs database migrations, and runs `terraform apply`. The site URL appears in the run summary. The first deploy takes about 5–10 minutes while CloudFront is created.
+6. **First admin.** From your machine, run:
+   ```sh
+   DATABASE_URL='<neon pooled URL>' npm run user:create -- --admin <username> <display name>
+   ```
+   Then log in and add Mom in Settings → ผู้ใช้.
+
+To deploy manually instead of through GitHub Actions, run `npm ci && npm run build && npm run build:lambda -w apps/backend`, then `DATABASE_URL=… npm run db:migrate`, then in `infra/terraform`: `terraform init -backend-config="bucket=<TF_STATE_BUCKET>" -backend-config="region=ap-southeast-1"` and `terraform apply`.
 
 ## Deploy (AWS Lightsail)
 
