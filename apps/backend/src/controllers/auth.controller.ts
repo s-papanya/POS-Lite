@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import { loginBody } from "../schemas/auth.schema";
+import { changePasswordBody } from "../schemas/users.schema";
 import * as authService from "../services/auth.service";
 import {
   clearSessionCookie,
@@ -24,4 +25,12 @@ export const logout: RequestHandler = async (req, res) => {
 
 export const me: RequestHandler = (_req, res) => {
   res.json({ user: currentUser(res) });
+};
+
+export const changePassword: RequestHandler = async (req, res) => {
+  const { currentPassword, newPassword } = changePasswordBody.parse(req.body);
+  // requireAuth guarantees the cookie is present.
+  const token = getSessionToken(req.cookies)!;
+  await authService.changePassword(currentUser(res).id, token, currentPassword, newPassword);
+  res.status(204).end();
 };

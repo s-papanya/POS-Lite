@@ -1,5 +1,5 @@
 import { pool } from "../configs/db";
-import type { Kind } from "./categories.repository";
+import { CATEGORY_PATH_SQL, type Kind } from "./categories.repository";
 
 export interface Transaction {
   id: number;
@@ -25,11 +25,12 @@ export interface TransactionInput {
 
 const SELECT = `
   SELECT t.id, t.store_id AS "storeId", s.name AS "storeName", t.date, t.kind,
-         t.category_id AS "categoryId", c.name AS "categoryName", t.amount, t.note,
+         t.category_id AS "categoryId", ${CATEGORY_PATH_SQL} AS "categoryName", t.amount, t.note,
          t.created_at AS "createdAt"
     FROM transactions t
     JOIN stores s ON s.id = t.store_id
-    JOIN categories c ON c.id = t.category_id`;
+    JOIN categories c ON c.id = t.category_id
+    LEFT JOIN categories p ON p.id = c.parent_id`;
 
 export async function list(filter: {
   storeId?: number;

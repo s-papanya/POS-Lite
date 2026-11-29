@@ -13,8 +13,8 @@ export const list: RequestHandler = async (req, res) => {
 };
 
 export const create: RequestHandler = async (req, res) => {
-  const { name, kind } = createCategoryBody.parse(req.body);
-  res.status(201).json({ category: await categoriesService.create(name, kind) });
+  const body = createCategoryBody.parse(req.body);
+  res.status(201).json({ category: await categoriesService.create(body) });
 };
 
 export const update: RequestHandler = async (req, res) => {

@@ -7,6 +7,12 @@ import { formatMoney, formatShortDate, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
 import { FixedCostForm } from './FixedCostForm'
 
+function periodLabel(f: FixedCost) {
+  if (f.period === 'percent_of_sales') return 'ของยอดขาย'
+  if (f.period === 'monthly') return 'ต่อเดือน'
+  return f.openDaysOnly ? 'ต่อวันที่เปิดร้าน' : 'ต่อวัน (ทุกวัน)'
+}
+
 export function FixedCostsSettings({ categories }: { categories: Category[] }) {
   const { selectedStoreId, activeStores } = useStores()
   // null = list only, 'new' = add form, number = editing that id
@@ -26,7 +32,7 @@ export function FixedCostsSettings({ categories }: { categories: Category[] }) {
       <div>
         <h2 className="font-semibold">ค่าใช้จ่ายประจำ</h2>
         <p className="text-sm text-stone-500">
-          เช่น ค่าแรงลูกจ้าง ค่าเช่า ระบบจะเฉลี่ยเป็นรายวันและหักออกจากกำไรทุกวันให้อัตโนมัติ
+          เช่น ค่าแรงลูกจ้าง หรือค่าเช่าที่คิดเป็น % ของยอดขาย ระบบจะหักออกจากกำไรของแต่ละวันให้อัตโนมัติ
           ไม่ต้องบันทึกซ้ำในหน้าบันทึก
         </p>
       </div>
@@ -56,8 +62,8 @@ export function FixedCostsSettings({ categories }: { categories: Category[] }) {
                     </span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    {formatMoney(f.amount)}
-                    <span className="block text-xs text-stone-500">{f.period === 'daily' ? 'ต่อวัน' : 'ต่อเดือน'}</span>
+                    {f.period === 'percent_of_sales' ? `${Number(f.rate)}%` : formatMoney(f.amount ?? '0')}
+                    <span className="block text-xs text-stone-500">{periodLabel(f)}</span>
                   </span>
                 </button>
               </li>

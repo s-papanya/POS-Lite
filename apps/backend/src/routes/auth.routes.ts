@@ -8,3 +8,4 @@ export const authRoutes = Router();
 authRoutes.post("/login", loginRateLimit, authController.login);
 authRoutes.post("/logout", authController.logout);
 authRoutes.get("/me", requireAuth, authController.me);
+authRoutes.post("/password", requireAuth, loginRateLimit, authController.changePassword);

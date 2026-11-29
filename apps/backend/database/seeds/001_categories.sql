@@ -9,4 +9,4 @@ INSERT INTO categories (name, kind) VALUES
   ('ค่าแก๊ส', 'expense'),
   ('บรรจุภัณฑ์', 'expense'),
   ('รายจ่ายอื่นๆ', 'expense')
-ON CONFLICT (name, kind) DO NOTHING;
+ON CONFLICT DO NOTHING;

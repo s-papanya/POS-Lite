@@ -1,12 +1,18 @@
 // Shapes returned by the backend API. Money values are decimal strings like "1234.50".
 
 export type Kind = 'income' | 'expense'
-export type Period = 'daily' | 'monthly'
+export type Period = 'daily' | 'monthly' | 'percent_of_sales'
+export type Role = 'admin' | 'member'
 
 export interface User {
   id: number
   username: string
   displayName: string
+  role: Role
+}
+
+export interface ManagedUser extends User {
+  isActive: boolean
 }
 
 export interface Store {
@@ -20,6 +26,8 @@ export interface Category {
   id: number
   name: string
   kind: Kind
+  /** Set for subcategories. */
+  parentId: number | null
   isActive: boolean
 }
 
@@ -43,8 +51,13 @@ export interface FixedCost {
   categoryId: number
   categoryName: string
   name: string
-  amount: string
   period: Period
+  /** Baht per day / month; null for percent_of_sales. */
+  amount: string | null
+  /** Percent of the day's sales (percent_of_sales only). */
+  rate: string | null
+  /** Daily costs: only count on days with sales. */
+  openDaysOnly: boolean
   startDate: string
   endDate: string | null
 }
@@ -69,12 +82,13 @@ export interface CategoryReport {
   from: string
   to: string
   storeId: number | null
-  categories: {
-    categoryId: number
-    name: string
-    kind: Kind
-    recorded: string
-    fixedCost: string
-    total: string
-  }[]
+  categories: (CategoryTotal & { kind: Kind; children: CategoryTotal[] })[]
+}
+
+export interface CategoryTotal {
+  categoryId: number
+  name: string
+  recorded: string
+  fixedCost: string
+  total: string
 }

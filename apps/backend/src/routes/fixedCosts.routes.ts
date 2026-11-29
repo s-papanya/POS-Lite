@@ -1,9 +1,10 @@
 import { Router } from "express";
 import * as fixedCostsController from "../controllers/fixedCosts.controller";
+import { requireAdmin } from "../middlewares/auth";
 
 export const fixedCostsRoutes = Router();
 
 fixedCostsRoutes.get("/", fixedCostsController.list);
-fixedCostsRoutes.post("/", fixedCostsController.create);
-fixedCostsRoutes.put("/:id", fixedCostsController.update);
-fixedCostsRoutes.delete("/:id", fixedCostsController.remove);
+fixedCostsRoutes.post("/", requireAdmin, fixedCostsController.create);
+fixedCostsRoutes.put("/:id", requireAdmin, fixedCostsController.update);
+fixedCostsRoutes.delete("/:id", requireAdmin, fixedCostsController.remove);

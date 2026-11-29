@@ -1,15 +1,18 @@
-// Creates a login, or resets the password of an existing one (which also logs it out everywhere).
-// Usage: npm run user:create -- <username> [display name]
+// Creates a login, or resets an existing one (which also logs it out everywhere).
+// Usage: npm run user:create -- [--admin] <username> [display name]
+// Without --admin the account is a member (can record entries and view reports).
 // The password is asked for interactively so it does not end up in shell history.
 import "dotenv/config";
 import { createInterface } from "node:readline/promises";
 import { pool } from "../configs/db";
-import { createOrResetUser } from "../services/auth.service";
+import { createOrReset } from "../services/users.service";
 
 async function main() {
-  const [username, ...nameParts] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const isAdmin = args.includes("--admin");
+  const [username, ...nameParts] = args.filter((a) => a !== "--admin");
   if (!username) {
-    console.error("Usage: npm run user:create -- <username> [display name]");
+    console.error("Usage: npm run user:create -- [--admin] <username> [display name]");
     process.exit(1);
   }
   const displayName = nameParts.join(" ") || username;
@@ -26,9 +29,10 @@ async function main() {
     process.exit(1);
   }
 
-  const result = await createOrResetUser(username, password, displayName);
+  const role = isAdmin ? "admin" : "member";
+  const result = await createOrReset(username, password, displayName, role);
   const login = username.trim().toLowerCase();
-  console.log(result.created ? `created user "${login}"` : `reset password for "${login}"`);
+  console.log(`${result.created ? "created" : "reset"} ${role} "${login}"`);
   await pool.end();
 }
 

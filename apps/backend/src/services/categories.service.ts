@@ -4,7 +4,17 @@ import { HttpError, notFound } from "../helpers/httpError";
 
 export const list = (includeInactive: boolean) => categoriesRepository.list(includeInactive);
 
-export const create = (name: string, kind: Kind) => categoriesRepository.create(name, kind);
+export async function create(input: { name: string; kind?: Kind; parentId?: number | null }) {
+  if (input.parentId) {
+    const parent = await requireExisting(input.parentId);
+    if (parent.parentId !== null) {
+      throw new HttpError(400, "Subcategories cannot have their own subcategories");
+    }
+    return categoriesRepository.create(input.name, parent.kind, parent.id);
+  }
+  if (!input.kind) throw new HttpError(400, "kind is required");
+  return categoriesRepository.create(input.name, input.kind, null);
+}
 
 export async function update(id: number, fields: { name?: string; isActive?: boolean }) {
   const category = await categoriesRepository.update(id, fields);

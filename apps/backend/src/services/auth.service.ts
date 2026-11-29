@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import * as authRepository from "../repositories/auth.repository";
+import * as usersRepository from "../repositories/users.repository";
+import type { Role } from "../repositories/auth.repository";
 import { hashPassword, verifyPassword } from "../helpers/password";
 import { HttpError } from "../helpers/httpError";
 
@@ -12,15 +14,16 @@ export interface AuthUser {
   id: number;
   username: string;
   displayName: string;
+  role: Role;
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 // Used so a login with an unknown username takes as long as one with a wrong password.
 const dummyHash = hashPassword("dummy-password-for-timing");
 
 export async function login(username: string, password: string) {
-  const user = await authRepository.findUserByUsername(username);
+  const user = await authRepository.findActiveUserByUsername(username);
   const ok = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
   if (!user || !ok) throw new HttpError(401, "Invalid username or password");
 
@@ -30,7 +33,12 @@ export async function login(username: string, password: string) {
   // Opportunistic cleanup; failures here must not block a login.
   authRepository.deleteExpiredSessions().catch(() => {});
 
-  const authUser: AuthUser = { id: user.id, username: user.username, displayName: user.displayName };
+  const authUser: AuthUser = {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role,
+  };
   return { token, expiresAt, user: authUser };
 }
 
@@ -45,7 +53,12 @@ export async function authenticate(token: string) {
     renewedUntil = new Date(Date.now() + SESSION_MS);
     await authRepository.extendSession(tokenHash, renewedUntil);
   }
-  const user: AuthUser = { id: session.id, username: session.username, displayName: session.displayName };
+  const user: AuthUser = {
+    id: session.id,
+    username: session.username,
+    displayName: session.displayName,
+    role: session.role,
+  };
   return { user, renewedUntil };
 }
 
@@ -53,13 +66,17 @@ export async function logout(token: string) {
   await authRepository.deleteSession(hashToken(token));
 }
 
-export async function createOrResetUser(username: string, password: string, displayName: string) {
-  // Usernames are stored lowercase so login is case-insensitive.
-  const result = await authRepository.upsertUser(
-    username.trim().toLowerCase(),
-    await hashPassword(password),
-    displayName,
-  );
-  if (!result.created) await authRepository.deleteSessionsForUser(result.id);
-  return result;
+/** Changes the user's own password and signs out their other sessions. */
+export async function changePassword(
+  userId: number,
+  currentToken: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const stored = await authRepository.findPasswordHash(userId);
+  if (!stored || !(await verifyPassword(currentPassword, stored))) {
+    throw new HttpError(400, "Current password is incorrect");
+  }
+  await usersRepository.update(userId, { passwordHash: await hashPassword(newPassword) });
+  await authRepository.deleteSessionsForUser(userId, hashToken(currentToken));
 }

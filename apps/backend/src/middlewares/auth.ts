@@ -38,6 +38,12 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/** Must run after requireAuth. */
+export const requireAdmin: RequestHandler = (_req, res, next) => {
+  if (currentUser(res).role !== "admin") throw new HttpError(403, "Admin only");
+  next();
+};
+
 /** The logged-in user. Only valid in handlers mounted after requireAuth. */
 export function currentUser(res: Response): AuthUser {
   return res.locals.user as AuthUser;

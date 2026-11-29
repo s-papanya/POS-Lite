@@ -7,10 +7,12 @@ import { Card, ErrorText, Loading, Stepper } from '../components/ui'
 import { SummaryCards } from '../features/reports/SummaryCards'
 import { TransactionList } from '../features/transactions/TransactionList'
 import { useStores } from '../features/stores/storesContext'
+import { useAuth } from '../features/auth/authContext'
 import { addDays, formatDate, formatMoney, todayISO } from '../utils/format'
 
 export function TodayPage() {
   const { selectedStoreId, activeStores } = useStores()
+  const isAdmin = useAuth().user?.role === 'admin'
   const [date, setDate] = useState(todayISO)
   const isToday = date === todayISO()
 
@@ -27,10 +29,16 @@ export function TodayPage() {
     return (
       <Card className="space-y-2 text-center">
         <p className="font-medium">ยังไม่มีร้าน</p>
-        <p className="text-sm text-stone-500">เริ่มต้นด้วยการเพิ่มร้านในหน้าตั้งค่า</p>
-        <Link to="/settings" className="inline-block rounded-xl bg-brand px-4 py-2 font-medium text-white">
-          ไปที่ตั้งค่า
-        </Link>
+        {isAdmin ? (
+          <>
+            <p className="text-sm text-stone-500">เริ่มต้นด้วยการเพิ่มร้านในหน้าตั้งค่า</p>
+            <Link to="/settings" className="inline-block rounded-xl bg-brand px-4 py-2 font-medium text-white">
+              ไปที่ตั้งค่า
+            </Link>
+          </>
+        ) : (
+          <p className="text-sm text-stone-500">ให้ผู้ดูแลเพิ่มร้านก่อน แล้วจึงเริ่มบันทึกได้</p>
+        )}
       </Card>
     )
   }
@@ -75,8 +83,8 @@ export function TodayPage() {
             )}
             {data.report.total.fixedCost !== '0.00' && (
               <p className="mt-2 border-t border-stone-100 pt-2 text-sm text-stone-500">
-                ต้นทุนรวมค่าใช้จ่ายประจำที่เฉลี่ยมาวันนี้แล้ว {formatMoney(data.report.total.fixedCost)} บาท
-                (ตั้งค่าได้ในหน้าตั้งค่า)
+                ต้นทุนรวมค่าใช้จ่ายประจำของวันนี้แล้ว {formatMoney(data.report.total.fixedCost)} บาท
+                (เช่น ค่าแรง ค่าเช่าตาม % ยอดขาย)
               </p>
             )}
           </Card>

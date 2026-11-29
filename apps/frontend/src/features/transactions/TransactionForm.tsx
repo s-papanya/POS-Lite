@@ -4,6 +4,7 @@ import type { Category, Kind, Transaction } from '../../types/api'
 import { Button, ErrorText, Label, Segmented } from '../../components/ui'
 import { formatMoney, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
+import { CategoryPicker } from '../categories/CategoryPicker'
 
 interface Props {
   categories: Category[]
@@ -30,14 +31,18 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
   const [busy, setBusy] = useState(false)
 
   const storeOptions = stores.filter((s) => s.isActive || s.id === initial?.storeId)
+  const initialCategory = categories.find((c) => c.id === initial?.categoryId)
+  // Hidden categories stay selectable only when editing an entry that already uses them.
   const kindCategories = categories.filter(
-    (c) => c.kind === kind && (c.isActive || c.id === initial?.categoryId),
+    (c) =>
+      c.kind === kind &&
+      (c.isActive || c.id === initialCategory?.id || c.id === initialCategory?.parentId),
   )
   // The first category (e.g. "ยอดขาย") is preselected so a daily sales total is one tap + amount.
   const effectiveCategoryId =
     categoryId !== null && kindCategories.some((c) => c.id === categoryId)
       ? categoryId
-      : (kindCategories[0]?.id ?? null)
+      : (kindCategories.find((c) => c.parentId === null)?.id ?? null)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -113,26 +118,7 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
         </Label>
       </div>
 
-      <fieldset>
-        <legend className="mb-1 text-sm font-medium text-stone-600">หมวด</legend>
-        <div className="flex flex-wrap gap-2">
-          {kindCategories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={effectiveCategoryId === c.id}
-              onClick={() => setCategoryId(c.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm transition ${
-                effectiveCategoryId === c.id
-                  ? 'border-brand bg-brand-soft font-medium text-brand-dark'
-                  : 'border-stone-300 bg-white text-stone-700'
-              }`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <CategoryPicker categories={kindCategories} value={effectiveCategoryId} onChange={setCategoryId} />
 
       <Label text="จำนวนเงิน (บาท)">
         <input

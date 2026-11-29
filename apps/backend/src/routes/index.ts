@@ -6,6 +6,7 @@ import { fixedCostsRoutes } from "./fixedCosts.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
 import { transactionsRoutes } from "./transactions.routes";
+import { usersRoutes } from "./users.routes";
 
 export const apiRoutes = Router();
 
@@ -25,3 +26,4 @@ apiRoutes.use("/categories", categoriesRoutes);
 apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
 apiRoutes.use("/reports", reportsRoutes);
+apiRoutes.use("/users", usersRoutes); // admin only

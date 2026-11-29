@@ -1,17 +1,16 @@
-import { Button, Card, ErrorText, Loading, PageTitle } from '../components/ui'
+import { ErrorText, Loading, PageTitle } from '../components/ui'
 import { useAuth } from '../features/auth/authContext'
 import { useCategories } from '../features/categories/useCategories'
+import { AccountSettings } from '../features/settings/AccountSettings'
 import { CategoriesSettings } from '../features/settings/CategoriesSettings'
 import { FixedCostsSettings } from '../features/settings/FixedCostsSettings'
 import { StoresSettings } from '../features/settings/StoresSettings'
+import { UsersSettings } from '../features/settings/UsersSettings'
 
-export function SettingsPage() {
-  const { user, logout } = useAuth()
+function AdminSettings() {
   const { categories, error, reload } = useCategories()
-
   return (
     <>
-      <PageTitle>ตั้งค่า</PageTitle>
       <StoresSettings />
       <ErrorText message={error} />
       {categories ? (
@@ -22,14 +21,18 @@ export function SettingsPage() {
       ) : (
         !error && <Loading />
       )}
-      <Card className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-sm text-stone-600">
-          เข้าสู่ระบบเป็น <span className="font-medium text-stone-900">{user?.displayName}</span>
-        </span>
-        <Button variant="secondary" onClick={logout}>
-          ออกจากระบบ
-        </Button>
-      </Card>
+      <UsersSettings />
+    </>
+  )
+}
+
+export function SettingsPage() {
+  const { user } = useAuth()
+  return (
+    <>
+      <PageTitle>ตั้งค่า</PageTitle>
+      {user?.role === 'admin' && <AdminSettings />}
+      <AccountSettings />
     </>
   )
 }

@@ -1,9 +1,12 @@
 import { pool } from "../configs/db";
 
+export type Role = "admin" | "member";
+
 export interface UserRow {
   id: number;
   username: string;
   displayName: string;
+  role: Role;
   passwordHash: string;
 }
 
@@ -11,32 +14,33 @@ export interface SessionUser {
   id: number;
   username: string;
   displayName: string;
+  role: Role;
   expiresAt: Date;
 }
 
-export async function findUserByUsername(username: string): Promise<UserRow | null> {
+/** Active users only: a deactivated account cannot log in. */
+export async function findActiveUserByUsername(username: string): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
-    `SELECT id, username, display_name AS "displayName", password_hash AS "passwordHash"
-       FROM users WHERE lower(username) = lower($1)`,
+    `SELECT id, username, display_name AS "displayName", role, password_hash AS "passwordHash"
+       FROM users WHERE lower(username) = lower($1) AND is_active`,
     [username],
   );
   return rows[0] ?? null;
 }
 
-export async function upsertUser(username: string, passwordHash: string, displayName: string) {
-  const { rows } = await pool.query<{ id: number; created: boolean }>(
-    `INSERT INTO users (username, password_hash, display_name)
-          VALUES ($1, $2, $3)
-     ON CONFLICT (username)
-       DO UPDATE SET password_hash = EXCLUDED.password_hash, display_name = EXCLUDED.display_name
-     RETURNING id, (xmax = 0) AS created`,
-    [username, passwordHash, displayName],
+export async function findPasswordHash(userId: number): Promise<string | null> {
+  const { rows } = await pool.query<{ passwordHash: string }>(
+    `SELECT password_hash AS "passwordHash" FROM users WHERE id = $1`,
+    [userId],
   );
-  return rows[0]!;
+  return rows[0]?.passwordHash ?? null;
 }
 
-export async function deleteSessionsForUser(userId: number) {
-  await pool.query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
+export async function deleteSessionsForUser(userId: number, exceptTokenHash?: string) {
+  await pool.query(`DELETE FROM sessions WHERE user_id = $1 AND token_hash IS DISTINCT FROM $2`, [
+    userId,
+    exceptTokenHash ?? null,
+  ]);
 }
 
 export async function createSession(tokenHash: string, userId: number, expiresAt: Date) {
@@ -48,9 +52,9 @@ export async function createSession(tokenHash: string, userId: number, expiresAt
 
 export async function findSessionUser(tokenHash: string): Promise<SessionUser | null> {
   const { rows } = await pool.query<SessionUser>(
-    `SELECT u.id, u.username, u.display_name AS "displayName", s.expires_at AS "expiresAt"
+    `SELECT u.id, u.username, u.display_name AS "displayName", u.role, s.expires_at AS "expiresAt"
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active`,
     [tokenHash],
   );
   return rows[0] ?? null;

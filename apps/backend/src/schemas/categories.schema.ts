@@ -10,9 +10,13 @@ export const listCategoriesQuery = z.object({
     .transform((v) => v === "true"),
 });
 
-export const createCategoryBody = z.object({ name, kind });
+// A subcategory takes its kind from the parent, so `kind` is only required for top-level ones.
+export const createCategoryBody = z.union([
+  z.object({ name, parentId: z.number().int().positive() }),
+  z.object({ name, kind, parentId: z.null().optional() }),
+]);
 
-// The kind of a category is fixed after creation so existing records stay consistent.
+// The kind and parent of a category are fixed after creation so existing records stay consistent.
 export const updateCategoryBody = z
   .object({ name: name.optional(), isActive: z.boolean().optional() })
   .refine((b) => Object.keys(b).length > 0, { message: "Nothing to update" });

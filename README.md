@@ -4,14 +4,20 @@ POS-Lite is a mobile-first web application for manually recording income and cos
 
 ## Features
 
-- **Login**: username and password. The session is kept in an httpOnly cookie for 30 days and renewed while in use. Accounts are created from the command line; there is no sign-up page.
+- **Login and roles**: username and password. The session is kept in an httpOnly cookie for 30 days and renewed while in use. There is no sign-up page.
+  - **Admin**: everything, including managing stores, fixed costs, categories, and user accounts (Settings → ผู้ใช้).
+  - **Member**: records, edits, and deletes entries, views Today, History, and Reports, and can change their own password.
+  - The first admin is created from the command line; after that, admins create accounts in the app.
 - **Multiple stores**: add, rename, close, and reopen stores. A header selector switches between one store and **all stores combined**, and the choice is remembered on the device.
 - **Recording**: quick entry of income (e.g. the day's sales total) and expenses or costs (ingredients, gas, and so on), with date, category, amount, and note. Entries can be edited and deleted.
-- **Fixed costs**: recurring costs such as staff wages or rent, set per day or per month. Each day automatically carries its share (a monthly amount is divided by the number of days in that month), between an optional start and end date.
+- **Fixed costs**: recurring costs, active between a start date and an optional end date. Each day automatically carries its share:
+  - **Per day** (e.g. staff wages): by default only on *open days*, meaning days when that store has at least one income entry. Days with no income count as days off.
+  - **Per month**: divided by the number of days in that month, and counted every day.
+  - **% of sales** (e.g. rent as a 10% commission): that percentage of the store's income for the day, so nothing is charged on days without sales.
 - **Today**: profit or loss, income, and total cost (recorded expenses plus the day's share of fixed costs) for any day, with that day's entries.
 - **History**: entries for a month, grouped by day.
 - **Reports**: monthly totals, profit or loss for each day, and costs by category.
-- **Categories**: default income and expense categories, which can be extended or hidden.
+- **Categories and subcategories**: default income and expense categories, which can be extended or hidden, plus one level of subcategories (e.g. วัตถุดิบ › หมู, ผัก). An entry may use a main category or one of its subcategories. Reports show each main category with a breakdown by subcategory.
 
 Planned next: recording sales per product. The `transactions` table already holds daily income totals; per-product sales can be added as new tables that roll up into it, without changing reports.
 
@@ -67,7 +73,9 @@ All endpoints are under `/api`. Everything except `/health` and `/auth/login` re
 | --- | --- | --- |
 | GET | `/health` | Health check |
 | POST | `/auth/login` · `/auth/logout` | Start or end a session |
-| GET | `/auth/me` | Current user |
+| GET | `/auth/me` | Current user (including `role`) |
+| POST | `/auth/password` | Change your own password (signs out your other sessions) |
+| GET, POST · PATCH `/:id` | `/users` | **Admin.** List, create, and update users (displayName, role, isActive, password) |
 | GET, POST · PATCH `/:id` | `/stores` | List (`?includeInactive=true`), create, update (name, note, isActive) |
 | GET, POST · PATCH `/:id` | `/categories` | List, create, update (name, isActive) |
 | GET, POST · GET, PUT, DELETE `/:id` | `/transactions` | List (`?from&to[&storeId]`), create, read, update, delete |
@@ -75,7 +83,7 @@ All endpoints are under `/api`. Everything except `/health` and `/auth/login` re
 | GET | `/reports/daily?from&to[&storeId]` | Income, expense, fixed cost, total cost, and profit for each day, plus totals |
 | GET | `/reports/by-category?from&to[&storeId]` | Totals by category (recorded entries plus fixed costs) |
 
-Omitting `storeId` combines all stores. Dates use `YYYY-MM-DD`. A date range may cover at most 400 days.
+Write operations on stores, categories, and fixed costs, and every `/users` endpoint, require an admin (other users get 403). Categories accept `parentId` to create a subcategory. Fixed costs take `period` = `daily` (`amount`, `openDaysOnly`), `monthly` (`amount`), or `percent_of_sales` (`rate`). Omitting `storeId` combines all stores. Dates use `YYYY-MM-DD`. A date range may cover at most 400 days.
 
 ## Getting Started
 
@@ -86,13 +94,13 @@ npm install
 docker compose up -d                 # starts PostgreSQL (user/password/db: pos_lite)
 cp apps/backend/.env.example apps/backend/.env
 npm run db:migrate                   # creates the tables and default categories
-npm run user:create -- mom แม่        # creates a login (asks for a password)
+npm run user:create -- --admin me ชื่อคุณ   # creates the first admin (asks for a password)
 npm run dev
 ```
 
 Open <http://localhost:5173>. Vite proxies `/api` to the backend on port 3001, so the browser sees a single origin and the session cookie works.
 
-`npm run user:create -- <username> [display name]` also resets the password of an existing user and signs that user out everywhere. Usernames are case-insensitive.
+Log in as the admin and add other accounts (e.g. for Mom) in Settings → ผู้ใช้. `npm run user:create -- [--admin] <username> [display name]` also resets an existing user's password and role, reactivates the account, and signs it out everywhere. This is useful if the admin forgets their password. Usernames are case-insensitive.
 
 ### Environment variables (`apps/backend/.env`)
 
@@ -113,7 +121,7 @@ Run from the repository root.
 | --- | --- |
 | `npm run dev` | Run frontend and backend together |
 | `npm run db:migrate` | Apply new SQL migrations and run seeds |
-| `npm run user:create -- <username> [name]` | Create a user or reset a user's password |
+| `npm run user:create -- [--admin] <username> [name]` | Create a user, or reset a user's password and role |
 | `npm run build` | Build both workspaces |
 | `npm run lint -w apps/frontend` | Lint the frontend |
 | `npm run typecheck -w apps/backend` | Type-check the backend |
