@@ -1,0 +1,60 @@
+const moneyFormat = new Intl.NumberFormat('th-TH', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+/** "5200.50" → "5,200.5"; display only, never use the result for arithmetic. */
+export function formatMoney(amount: string | number): string {
+  return moneyFormat.format(Number(amount))
+}
+
+export function isNegative(amount: string): boolean {
+  return amount.trim().startsWith('-')
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** Local date as "YYYY-MM-DD". */
+export function toISODate(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+export const todayISO = () => toISODate(new Date())
+
+function parseISO(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export function addDays(iso: string, days: number): string {
+  const date = parseISO(iso)
+  date.setDate(date.getDate() + days)
+  return toISODate(date)
+}
+
+/** "YYYY-MM" for the month containing `iso`. */
+export const monthOf = (iso: string) => iso.slice(0, 7)
+
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number)
+  return { from: `${month}-01`, to: toISODate(new Date(y, m, 0)) }
+}
+
+export function addMonths(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number)
+  const date = new Date(y, m - 1 + delta, 1)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
+}
+
+const longDate = new Intl.DateTimeFormat('th-TH', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })
+const monthName = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' })
+
+export const formatDate = (iso: string) => longDate.format(parseISO(iso))
+export const formatShortDate = (iso: string) => shortDate.format(parseISO(iso))
+export const formatMonth = (month: string) => monthName.format(parseISO(`${month}-01`))

@@ -11,7 +11,9 @@
     "dev": "concurrently -k -n frontend,backend -c cyan,green \"npm:dev:frontend\" \"npm:dev:backend\"",
     "dev:frontend": "npm run dev -w apps/frontend",
     "dev:backend": "npm run dev -w apps/backend",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "db:migrate": "npm run db:migrate -w apps/backend",
+    "user:create": "npm run user:create -w apps/backend --"
   },
   "keywords": [],
   "type": "commonjs",
