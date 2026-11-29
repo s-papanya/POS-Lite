@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# Neon: Dashboard → Connect → enable "Connection pooling" → copy the connection string.
+database_url = "postgresql://USER:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+
+# aws_region   = "ap-southeast-1"
+# project_name = "pos-lite"

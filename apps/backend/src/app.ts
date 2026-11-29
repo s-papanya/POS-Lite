@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { env } from "./configs/env";
 import { apiRoutes } from "./routes";
 import { errorHandler } from "./middlewares/errorHandler";
+import { originVerify } from "./middlewares/originVerify";
 
 export const app = express();
 
@@ -14,6 +15,7 @@ app.use(cors({ origin: env.corsOrigin, credentials: true }));
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
+app.use("/api", originVerify);
 app.use("/api", apiRoutes);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import { HttpError } from "../helpers/httpError";
+import { clientIp } from "../helpers/clientIp";
 
 // Small in-memory limiter for login attempts: enough for a single-server family app.
 const WINDOW_MS = 15 * 60 * 1000;
@@ -7,7 +8,7 @@ const MAX_ATTEMPTS = 10;
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
 export const loginRateLimit: RequestHandler = (req, _res, next) => {
-  const key = req.ip ?? "unknown";
+  const key = clientIp(req);
   const now = Date.now();
   const entry = attempts.get(key);
   if (!entry || entry.resetAt <= now) {

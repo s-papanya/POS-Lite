@@ -17,4 +17,10 @@ export const env = {
   /** Built frontend (apps/frontend/dist). When set, the API server also serves the web app. */
   frontendDist: process.env.FRONTEND_DIST || null,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  /** Max PostgreSQL connections per process. Keep small on Lambda (each instance has its own pool). */
+  pgPoolMax: Number(process.env.PG_POOL_MAX) || 10,
+  /** When set, /api requests must carry this value in X-Origin-Verify (added by CloudFront). */
+  originSecret: process.env.ORIGIN_SECRET || null,
+  /** Header holding the client IP set by a trusted CDN, e.g. cloudfront-viewer-address. */
+  clientIpHeader: process.env.CLIENT_IP_HEADER || null,
 };

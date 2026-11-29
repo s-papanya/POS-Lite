@@ -5,4 +5,4 @@ import { env } from "./env";
 // NUMERIC columns are already returned as strings, which keeps money exact.
 pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
 
-export const pool = new pg.Pool({ connectionString: env.databaseUrl });
+export const pool = new pg.Pool({ connectionString: env.databaseUrl, max: env.pgPoolMax });

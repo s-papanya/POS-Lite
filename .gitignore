@@ -6,3 +6,11 @@ dist/
 
 # Production database backups
 deploy/backups/
+
+# Terraform state and secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+infra/terraform/.build/
+.terraform.lock.hcl.bak
