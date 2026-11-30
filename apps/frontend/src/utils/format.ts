@@ -58,3 +58,23 @@ const monthName = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numer
 export const formatDate = (iso: string) => longDate.format(parseISO(iso))
 export const formatShortDate = (iso: string) => shortDate.format(parseISO(iso))
 export const formatMonth = (month: string) => monthName.format(parseISO(`${month}-01`))
+
+const timeFormat = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit' })
+const dateTimeFormat = new Intl.DateTimeFormat('th-TH', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** Timestamp (ISO string from the API) → "14:05". */
+export const formatTime = (timestamp: string) => timeFormat.format(new Date(timestamp))
+/** Timestamp → "30 พ.ย. 69 14:05". */
+export const formatDateTime = (timestamp: string) => dateTimeFormat.format(new Date(timestamp))
+/** Local calendar date of a timestamp, "YYYY-MM-DD". */
+export const dateOfTimestamp = (timestamp: string) => toISODate(new Date(timestamp))
+
+export function formatPercent(ratio: number, digits = 0): string {
+  return `${(ratio * 100).toFixed(digits)}%`
+}

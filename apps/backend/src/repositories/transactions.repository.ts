@@ -1,7 +1,17 @@
 import { pool } from "../configs/db";
 import { CATEGORY_PATH_SQL, type Kind } from "./categories.repository";
 
-export interface Transaction {
+export interface TransactionDetails {
+  quantity: string | null;
+  unit: string | null;
+  unitPrice: string | null;
+  supplier: string | null;
+  channel: string | null;
+  customerCount: number | null;
+  paymentMethod: string | null;
+}
+
+export interface Transaction extends TransactionDetails {
   id: number;
   storeId: number;
   storeName: string;
@@ -12,9 +22,12 @@ export interface Transaction {
   amount: string;
   note: string | null;
   createdAt: Date;
+  createdByName: string | null;
+  updatedAt: Date | null;
+  updatedByName: string | null;
 }
 
-export interface TransactionInput {
+export interface TransactionInput extends TransactionDetails {
   storeId: number;
   date: string;
   kind: Kind;
@@ -26,11 +39,16 @@ export interface TransactionInput {
 const SELECT = `
   SELECT t.id, t.store_id AS "storeId", s.name AS "storeName", t.date, t.kind,
          t.category_id AS "categoryId", ${CATEGORY_PATH_SQL} AS "categoryName", t.amount, t.note,
-         t.created_at AS "createdAt"
+         t.quantity::float8::text AS quantity, t.unit, t.unit_price AS "unitPrice", t.supplier,
+         t.channel, t.customer_count AS "customerCount", t.payment_method AS "paymentMethod",
+         t.created_at AS "createdAt", cu.display_name AS "createdByName",
+         t.updated_at AS "updatedAt", uu.display_name AS "updatedByName"
     FROM transactions t
     JOIN stores s ON s.id = t.store_id
     JOIN categories c ON c.id = t.category_id
-    LEFT JOIN categories p ON p.id = c.parent_id`;
+    LEFT JOIN categories p ON p.id = c.parent_id
+    LEFT JOIN users cu ON cu.id = t.created_by
+    LEFT JOIN users uu ON uu.id = t.updated_by`;
 
 export async function list(filter: {
   storeId?: number;
@@ -51,21 +69,30 @@ export async function findById(id: number): Promise<Transaction | null> {
   return rows[0] ?? null;
 }
 
+const values = (i: TransactionInput) => [
+  i.storeId, i.date, i.kind, i.categoryId, i.amount, i.note,
+  i.quantity, i.unit, i.unitPrice, i.supplier, i.channel, i.customerCount, i.paymentMethod,
+];
+
 export async function create(input: TransactionInput, userId: number): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO transactions (store_id, date, kind, category_id, amount, note, created_by)
-          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [input.storeId, input.date, input.kind, input.categoryId, input.amount, input.note, userId],
+    `INSERT INTO transactions (store_id, date, kind, category_id, amount, note, quantity, unit,
+                               unit_price, supplier, channel, customer_count, payment_method,
+                               created_by)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+    [...values(input), userId],
   );
   return rows[0]!.id;
 }
 
-export async function update(id: number, input: TransactionInput): Promise<boolean> {
+export async function update(id: number, input: TransactionInput, userId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `UPDATE transactions
-        SET store_id = $2, date = $3, kind = $4, category_id = $5, amount = $6, note = $7
-      WHERE id = $1`,
-    [id, input.storeId, input.date, input.kind, input.categoryId, input.amount, input.note],
+        SET store_id = $1, date = $2, kind = $3, category_id = $4, amount = $5, note = $6,
+            quantity = $7, unit = $8, unit_price = $9, supplier = $10, channel = $11,
+            customer_count = $12, payment_method = $13, updated_by = $14, updated_at = now()
+      WHERE id = $15`,
+    [...values(input), userId, id],
   );
   return rowCount === 1;
 }
@@ -73,4 +100,21 @@ export async function update(id: number, input: TransactionInput): Promise<boole
 export async function remove(id: number): Promise<boolean> {
   const { rowCount } = await pool.query(`DELETE FROM transactions WHERE id = $1`, [id]);
   return rowCount === 1;
+}
+
+/** Recently used free-text values, for suggestions in the entry form. */
+export async function suggestions(): Promise<{ suppliers: string[]; units: string[]; channels: string[] }> {
+  const recent = async (column: string) => {
+    const { rows } = await pool.query<{ v: string }>(
+      `SELECT ${column} AS v FROM transactions WHERE ${column} IS NOT NULL
+        GROUP BY ${column} ORDER BY MAX(id) DESC LIMIT 30`,
+    );
+    return rows.map((r) => r.v);
+  };
+  const [suppliers, units, channels] = await Promise.all([
+    recent("supplier"),
+    recent("unit"),
+    recent("channel"),
+  ]);
+  return { suppliers, units, channels };
 }

@@ -7,6 +7,7 @@ interface Amounts {
   income: number;
   expense: number;
   fixedCost: number;
+  salesLinkedCost: number;
 }
 
 function format(a: Amounts) {
@@ -15,6 +16,7 @@ function format(a: Amounts) {
     expense: fromSatang(a.expense),
     fixedCost: fromSatang(a.fixedCost),
     totalCost: fromSatang(a.expense + a.fixedCost),
+    salesLinkedCost: fromSatang(a.salesLinkedCost),
     // Profit = income − recorded expenses − the day's share of fixed costs.
     profit: fromSatang(a.income - a.expense - a.fixedCost),
   };
@@ -22,17 +24,19 @@ function format(a: Amounts) {
 
 export async function daily(filter: ReportFilter) {
   const rows = await reportsRepository.daily(filter);
-  const total: Amounts = { income: 0, expense: 0, fixedCost: 0 };
+  const total: Amounts = { income: 0, expense: 0, fixedCost: 0, salesLinkedCost: 0 };
 
   const days = rows.map((row) => {
     const amounts: Amounts = {
       income: toSatang(row.income),
       expense: toSatang(row.expense),
       fixedCost: toSatang(row.fixedCost),
+      salesLinkedCost: toSatang(row.salesLinkedCost),
     };
     total.income += amounts.income;
     total.expense += amounts.expense;
     total.fixedCost += amounts.fixedCost;
+    total.salesLinkedCost += amounts.salesLinkedCost;
     return { date: row.date, ...format(amounts) };
   });
 

@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { api } from '../services/api'
 import { useApi } from '../hooks/useApi'
-import type { CategoryReport, DailyReport } from '../types/api'
+import type { CategoryReport, DailyReport, Transaction } from '../types/api'
 import { Card, ErrorText, Loading, MonthStepper, PageTitle } from '../components/ui'
+import { analyze } from '../features/reports/analysis'
+import { BusinessInsights } from '../features/reports/BusinessInsights'
 import { CategoryBreakdown } from '../features/reports/CategoryBreakdown'
+import { CostPieChart } from '../features/reports/CostPieChart'
 import { SummaryCards } from '../features/reports/SummaryCards'
 import { useStores } from '../features/stores/storesContext'
-import { formatMoney, formatShortDate, isNegative, monthOf, monthRange, todayISO } from '../utils/format'
+import { addDays, addMonths, formatMoney, formatShortDate, isNegative, monthOf, monthRange, todayISO } from '../utils/format'
 
 export function ReportsPage() {
   const { selectedStoreId } = useStores()
@@ -18,18 +21,28 @@ export function ReportsPage() {
   const to = range.to > today ? today : range.to
   const isFuture = range.from > today
 
+  // The same number of days at the start of the previous month, for a fair comparison.
+  const prevRange = monthRange(addMonths(month, -1))
+  const elapsed = Math.round((Date.parse(to) - Date.parse(range.from)) / 86_400_000)
+  const prevTo = addDays(prevRange.from, elapsed) < prevRange.to ? addDays(prevRange.from, elapsed) : prevRange.to
+
   const key = isFuture ? null : `reports:${selectedStoreId ?? 'all'}:${range.from}:${to}`
   const { data, error, loading } = useApi(key, async () => {
     const query = { storeId: selectedStoreId, from: range.from, to }
-    const [daily, byCategory] = await Promise.all([
+    const [daily, byCategory, previous, list] = await Promise.all([
       api.get<DailyReport>('/reports/daily', query),
       api.get<CategoryReport>('/reports/by-category', query),
+      api.get<DailyReport>('/reports/daily', { storeId: selectedStoreId, from: prevRange.from, to: prevTo }),
+      api.get<{ transactions: Transaction[] }>('/transactions', query),
     ])
-    return { daily, byCategory }
+    return { daily, byCategory, previous, transactions: list.transactions }
   })
 
   const days = data ? [...data.daily.days].reverse() : []
   const expenses = data?.byCategory.categories.filter((c) => c.kind === 'expense') ?? []
+  const analysis = data
+    ? analyze({ daily: data.daily, previous: data.previous, expenses, transactions: data.transactions })
+    : null
 
   return (
     <>
@@ -38,9 +51,16 @@ export function ReportsPage() {
       <ErrorText message={error} />
       {loading && <Loading />}
       {isFuture && <p className="py-8 text-center text-stone-500">ยังไม่ถึงเดือนนี้</p>}
-      {data && (
+      {data && analysis && (
         <>
           <SummaryCards totals={data.daily.total} profitLabel="กำไรทั้งเดือน" />
+
+          <Card>
+            <h2 className="mb-3 font-semibold">สัดส่วนต้นทุน</h2>
+            <CostPieChart rows={expenses} />
+          </Card>
+
+          <BusinessInsights analysis={analysis} />
 
           <Card>
             <h2 className="mb-3 font-semibold">ต้นทุนแยกตามหมวด</h2>
