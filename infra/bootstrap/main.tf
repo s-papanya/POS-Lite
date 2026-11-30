@@ -2,6 +2,7 @@
 #   - an S3 bucket for the main stack's Terraform state
 #   - GitHub Actions OIDC trust, so the deploy workflow needs no stored AWS keys
 #   - the IAM role the workflow assumes, limited to this project's resources
+#   - an S3 bucket for weekly database backups
 
 terraform {
   required_version = ">= 1.10"
@@ -34,6 +35,21 @@ variable "github_branch" {
   description = "Only workflow runs on this branch may assume the deploy role."
   type        = string
   default     = "main"
+}
+
+# GitHub may put immutable numeric IDs in the OIDC subject:
+#   repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/<branch>
+# Find them with: gh api repos/<owner>/<repo> --jq '{owner_id: .owner.id, repo_id: .id}'
+variable "github_owner_id" {
+  description = "Numeric ID of the repository owner (optional; needed when GitHub sends ID-based subjects)."
+  type        = number
+  default     = null
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the repository (optional; needed when GitHub sends ID-based subjects)."
+  type        = number
+  default     = null
 }
 
 variable "create_github_oidc_provider" {
@@ -99,6 +115,48 @@ resource "aws_s3_bucket_public_access_block" "state" {
   restrict_public_buckets = true
 }
 
+# ---------- Database backups (written weekly by .github/workflows/backup.yml) ----------
+
+resource "aws_s3_bucket" "backups" {
+  bucket_prefix = "${local.prefix}-backups-"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "backups" {
+  bucket                  = aws_s3_bucket.backups.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Keep one year of weekly dumps (each is only a few KB to a few MB).
+resource "aws_s3_bucket_lifecycle_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    id     = "expire-old-weekly-backups"
+    status = "Enabled"
+    filter {
+      prefix = "weekly/"
+    }
+    expiration {
+      days = 365
+    }
+  }
+}
+
 # ---------- GitHub Actions OIDC ----------
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -113,6 +171,17 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  github_owner = split("/", var.github_repository)[0]
+  github_repo  = split("/", var.github_repository)[1]
+
+  # Accept both subject formats: the classic name-based one and the newer ID-based one.
+  github_subjects = concat(
+    ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"],
+    var.github_owner_id != null && var.github_repository_id != null ? [
+      "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
+    ] : [],
+  )
+
   github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
 }
 
@@ -131,7 +200,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"]
+      values   = local.github_subjects
     }
   }
 }
@@ -186,6 +255,12 @@ data "aws_iam_policy_document" "deploy" {
     actions   = ["s3:*"]
     resources = ["arn:aws:s3:::${local.prefix}-web-*", "arn:aws:s3:::${local.prefix}-web-*/*"]
   }
+  # Write-only: CI can add backups but cannot read or delete existing ones.
+  statement {
+    sid       = "WriteBackups"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.backups.arn}/weekly/*"]
+  }
   statement {
     sid       = "CloudFront"
     actions   = ["cloudfront:*"]
@@ -211,9 +286,19 @@ output "state_bucket" {
   value       = aws_s3_bucket.state.bucket
 }
 
+output "backup_bucket" {
+  description = "GitHub variable BACKUP_BUCKET"
+  value       = aws_s3_bucket.backups.bucket
+}
+
 output "deploy_role_arn" {
   description = "GitHub variable AWS_DEPLOY_ROLE_ARN"
   value       = aws_iam_role.deploy.arn
+}
+
+output "allowed_github_subjects" {
+  description = "OIDC subjects the deploy role trusts (compare with CloudTrail if a deploy is refused)."
+  value       = local.github_subjects
 }
 
 output "aws_region" {
