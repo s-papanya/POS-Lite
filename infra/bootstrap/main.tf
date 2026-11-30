@@ -2,6 +2,7 @@
 #   - an S3 bucket for the main stack's Terraform state
 #   - GitHub Actions OIDC trust, so the deploy workflow needs no stored AWS keys
 #   - the IAM role the workflow assumes, limited to this project's resources
+#   - an S3 bucket for weekly database backups
 
 terraform {
   required_version = ">= 1.10"
@@ -114,6 +115,48 @@ resource "aws_s3_bucket_public_access_block" "state" {
   restrict_public_buckets = true
 }
 
+# ---------- Database backups (written weekly by .github/workflows/backup.yml) ----------
+
+resource "aws_s3_bucket" "backups" {
+  bucket_prefix = "${local.prefix}-backups-"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "backups" {
+  bucket                  = aws_s3_bucket.backups.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Keep one year of weekly dumps (each is only a few KB to a few MB).
+resource "aws_s3_bucket_lifecycle_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    id     = "expire-old-weekly-backups"
+    status = "Enabled"
+    filter {
+      prefix = "weekly/"
+    }
+    expiration {
+      days = 365
+    }
+  }
+}
+
 # ---------- GitHub Actions OIDC ----------
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -212,6 +255,12 @@ data "aws_iam_policy_document" "deploy" {
     actions   = ["s3:*"]
     resources = ["arn:aws:s3:::${local.prefix}-web-*", "arn:aws:s3:::${local.prefix}-web-*/*"]
   }
+  # Write-only: CI can add backups but cannot read or delete existing ones.
+  statement {
+    sid       = "WriteBackups"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.backups.arn}/weekly/*"]
+  }
   statement {
     sid       = "CloudFront"
     actions   = ["cloudfront:*"]
@@ -235,6 +284,11 @@ resource "aws_iam_role_policy" "deploy" {
 output "state_bucket" {
   description = "GitHub variable TF_STATE_BUCKET"
   value       = aws_s3_bucket.state.bucket
+}
+
+output "backup_bucket" {
+  description = "GitHub variable BACKUP_BUCKET"
+  value       = aws_s3_bucket.backups.bucket
 }
 
 output "deploy_role_arn" {

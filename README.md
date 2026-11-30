@@ -177,6 +177,19 @@ Expected cost: about $0–1/month. Lambda, CloudFront and SSM standard parameter
 
 To deploy manually instead of through GitHub Actions, run `npm ci && npm run build && npm run build:lambda -w apps/backend`, then `DATABASE_URL=… npm run db:migrate`, then in `infra/terraform`: `terraform init -backend-config="bucket=<TF_STATE_BUCKET>" -backend-config="region=ap-southeast-1"` and `terraform apply`.
 
+### Backups
+
+`.github/workflows/backup.yml` runs every Monday at 03:17 Thailand time (and on demand from the Actions tab). It dumps the production database with `pg_dump`, checks that the dump can be read, and uploads it to `s3://<BACKUP_BUCKET>/weekly/pos-lite-YYYY-MM-DD.dump`. Dumps are kept for one year. The CI role can only add backups; it cannot read or delete them. GitHub emails you if a run fails.
+
+**Setup (once).** Re-apply `infra/bootstrap` with the same command as before. It adds the backup bucket and a `backup_bucket` output. Add that value as the repository variable `BACKUP_BUCKET`, then run the **Backup** workflow once from the Actions tab to check it.
+
+**Restore.** This replaces the current data in the target database. First try it on a new Neon branch (Neon Console → Branches → Create branch), use that branch's connection string, and only restore into the main branch once it looks right. In CloudShell, with Docker available there:
+```sh
+aws s3 ls s3://<BACKUP_BUCKET>/weekly/
+aws s3 cp s3://<BACKUP_BUCKET>/weekly/pos-lite-YYYY-MM-DD.dump .
+docker run --rm -v "$PWD:/in" postgres:18 pg_restore --clean --if-exists --no-owner --no-acl -d '<connection string>' /in/pos-lite-YYYY-MM-DD.dump
+```
+
 ## Deploy (AWS Lightsail)
 
 The `deploy/` folder runs everything on one small server with Docker Compose:

@@ -1,0 +1,65 @@
+# Weekly database backup: pg_dump of the production database (Neon) into S3.
+# Setup and restore steps: README, "Backups". Repository variables used:
+#   AWS_DEPLOY_ROLE_ARN, AWS_REGION, BACKUP_BUCKET (outputs of infra/bootstrap)
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 20 * * 0" # Sundays 20:17 UTC = Mondays 03:17 in Thailand
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # assume the AWS role through OIDC
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+      DATABASE_URL_PARAM: /pos-lite/database-url
+      # pg_dump may be newer than the server, never older.
+      PG_IMAGE: postgres:18
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$BACKUP_BUCKET" ]; then
+            echo "::error::Repository variable BACKUP_BUCKET is not set. Re-apply infra/bootstrap and copy its backup_bucket output (see README, Backups)."
+            exit 1
+          fi
+
+      - name: AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Dump database
+        run: |
+          DATABASE_URL="$(aws ssm get-parameter --name "$DATABASE_URL_PARAM" --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          FILE="pos-lite-$(date -u +%Y-%m-%d).dump"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          docker run --rm -e DATABASE_URL -v "$PWD:/out" "$PG_IMAGE" \
+            sh -c 'pg_dump --format=custom --no-owner --no-acl --file="/out/'"$FILE"'" "$DATABASE_URL"'
+
+      - name: Verify dump
+        run: |
+          test -s "$FILE" || { echo "::error::Backup file is empty"; exit 1; }
+          # Fails if the archive is unreadable; also shows that the main tables are in it.
+          docker run --rm -v "$PWD:/out" "$PG_IMAGE" pg_restore --list "/out/$FILE" > contents.txt
+          for table in stores transactions categories fixed_costs users; do
+            grep -q "TABLE DATA public $table " contents.txt || { echo "::error::Table $table missing from dump"; exit 1; }
+          done
+
+      - name: Upload to S3
+        run: |
+          aws s3 cp "$FILE" "s3://$BACKUP_BUCKET/weekly/$FILE" --only-show-errors
+          SIZE="$(du -h "$FILE" | cut -f1)"
+          echo "### Backup saved: \`s3://$BACKUP_BUCKET/weekly/$FILE\` ($SIZE)" >> "$GITHUB_STEP_SUMMARY"
