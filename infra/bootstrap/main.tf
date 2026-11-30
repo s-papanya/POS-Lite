@@ -36,6 +36,21 @@ variable "github_branch" {
   default     = "main"
 }
 
+# GitHub may put immutable numeric IDs in the OIDC subject:
+#   repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/<branch>
+# Find them with: gh api repos/<owner>/<repo> --jq '{owner_id: .owner.id, repo_id: .id}'
+variable "github_owner_id" {
+  description = "Numeric ID of the repository owner (optional; needed when GitHub sends ID-based subjects)."
+  type        = number
+  default     = null
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the repository (optional; needed when GitHub sends ID-based subjects)."
+  type        = number
+  default     = null
+}
+
 variable "create_github_oidc_provider" {
   description = "Set to false if the account already has the token.actions.githubusercontent.com provider."
   type        = bool
@@ -113,6 +128,17 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  github_owner = split("/", var.github_repository)[0]
+  github_repo  = split("/", var.github_repository)[1]
+
+  # Accept both subject formats: the classic name-based one and the newer ID-based one.
+  github_subjects = concat(
+    ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"],
+    var.github_owner_id != null && var.github_repository_id != null ? [
+      "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
+    ] : [],
+  )
+
   github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
 }
 
@@ -131,7 +157,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"]
+      values   = local.github_subjects
     }
   }
 }
@@ -214,6 +240,11 @@ output "state_bucket" {
 output "deploy_role_arn" {
   description = "GitHub variable AWS_DEPLOY_ROLE_ARN"
   value       = aws_iam_role.deploy.arn
+}
+
+output "allowed_github_subjects" {
+  description = "OIDC subjects the deploy role trusts (compare with CloudTrail if a deploy is refused)."
+  value       = local.github_subjects
 }
 
 output "aws_region" {

@@ -164,9 +164,9 @@ Expected cost: about $0–1/month. Lambda, CloudFront and SSM standard parameter
    ```sh
    cd infra/bootstrap
    terraform init
-   terraform apply -var='github_repository=s-papanya/POS-Lite'
+   terraform apply -var='github_repository=s-papanya/POS-Lite' -var='github_owner_id=123821204' -var='github_repository_id=1450261415'
    ```
-   The repository name must match GitHub's spelling exactly. If your AWS account already has a GitHub OIDC provider, add `-var='create_github_oidc_provider=false'`.
+   The repository name must match GitHub's spelling exactly. GitHub's OIDC token identifies the repository by name *and* numeric IDs (`repo:s-papanya@123821204/POS-Lite@1450261415:ref:refs/heads/main`), so pass both IDs; `gh api repos/<owner>/<repo> --jq '{owner_id: .owner.id, repo_id: .id}'` prints them. If your AWS account already has a GitHub OIDC provider, add `-var='create_github_oidc_provider=false'`.
 4. **GitHub variables.** In the repository, go to Settings → Secrets and variables → Actions → **Variables** and add `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` and `AWS_REGION` with the values printed by step 3. These are not secrets.
 5. **Deploy.** Merge to `main`, or run the **Deploy** workflow manually. The workflow builds, checks, runs database migrations, and runs `terraform apply`. The site URL appears in the run summary. The first deploy takes about 5–10 minutes while CloudFront is created.
 6. **First admin.** From your machine, run:
