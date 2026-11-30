@@ -1,0 +1,29 @@
+import { Router } from "express";
+import { requireAuth } from "../middlewares/auth";
+import { authRoutes } from "./auth.routes";
+import { categoriesRoutes } from "./categories.routes";
+import { fixedCostsRoutes } from "./fixedCosts.routes";
+import { reportsRoutes } from "./reports.routes";
+import { storesRoutes } from "./stores.routes";
+import { transactionsRoutes } from "./transactions.routes";
+import { usersRoutes } from "./users.routes";
+
+export const apiRoutes = Router();
+
+apiRoutes.get("/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    service: "POS-Lite API",
+  });
+});
+
+apiRoutes.use("/auth", authRoutes);
+
+// Everything below requires a logged-in user.
+apiRoutes.use(requireAuth);
+apiRoutes.use("/stores", storesRoutes);
+apiRoutes.use("/categories", categoriesRoutes);
+apiRoutes.use("/transactions", transactionsRoutes);
+apiRoutes.use("/fixed-costs", fixedCostsRoutes);
+apiRoutes.use("/reports", reportsRoutes);
+apiRoutes.use("/users", usersRoutes); // admin only

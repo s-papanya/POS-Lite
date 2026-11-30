@@ -1,0 +1,6 @@
+# Optional overrides. Copy to terraform.tfvars (git-ignored) if you need them.
+# The database URL is NOT set here: store it in SSM Parameter Store (see README, "Deploy (Serverless)").
+
+# aws_region             = "ap-southeast-1"
+# project_name           = "pos-lite"
+# database_url_parameter = "/pos-lite/database-url"
