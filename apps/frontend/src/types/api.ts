@@ -92,3 +92,18 @@ export interface CategoryTotal {
   fixedCost: string
   total: string
 }
+
+export interface MonthlyReport {
+  from: string
+  to: string
+  storeId: number | null
+  /** Today's date in Thailand; months after it have no days counted. */
+  today: string
+  months: (DayTotals & { month: string; days: number })[]
+}
+
+export interface StoreReport {
+  from: string
+  to: string
+  stores: (DayTotals & { storeId: number; storeName: string; isActive: boolean })[]
+}

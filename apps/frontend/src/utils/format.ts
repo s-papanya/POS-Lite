@@ -58,3 +58,26 @@ const monthName = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numer
 export const formatDate = (iso: string) => longDate.format(parseISO(iso))
 export const formatShortDate = (iso: string) => shortDate.format(parseISO(iso))
 export const formatMonth = (month: string) => monthName.format(parseISO(`${month}-01`))
+
+const compactFormat = new Intl.NumberFormat('th-TH', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** Short axis label: 1,500 → "1.5K". */
+export const formatCompact = (value: number) => compactFormat.format(value)
+
+const shortMonthName = new Intl.DateTimeFormat('th-TH', { month: 'short' })
+export const formatShortMonth = (month: string) => shortMonthName.format(parseISO(`${month}-01`))
+
+/** Day number of a "YYYY-MM-DD" date. */
+export const dayOfMonth = (iso: string) => Number(iso.slice(8, 10))
+
+/**
+ * Percent change from `previous` to `current`, or null when there is no meaningful base
+ * (previous is zero). Uses |previous| so a smaller loss counts as an improvement.
+ */
+export function percentChange(current: number, previous: number): number | null {
+  if (previous === 0) return null
+  return ((current - previous) / Math.abs(previous)) * 100
+}
+
+/** Last day of the month of `month` ("YYYY-MM") as "YYYY-MM-DD". */
+export const lastDayOf = (month: string) => monthRange(month).to

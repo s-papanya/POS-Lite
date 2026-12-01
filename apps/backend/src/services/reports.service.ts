@@ -1,6 +1,7 @@
 import * as reportsRepository from "../repositories/reports.repository";
 import type { CategoryRow, ReportFilter } from "../repositories/reports.repository";
 import * as categoriesRepository from "../repositories/categories.repository";
+import * as storesRepository from "../repositories/stores.repository";
 import { fromSatang, toSatang } from "../helpers/money";
 
 interface Amounts {
@@ -17,6 +18,91 @@ function format(a: Amounts) {
     totalCost: fromSatang(a.expense + a.fixedCost),
     // Profit = income − recorded expenses − the day's share of fixed costs.
     profit: fromSatang(a.income - a.expense - a.fixedCost),
+  };
+}
+
+/** Sums day rows (as satang) into totals. */
+function sumDays(rows: { income: string; expense: string; fixedCost: string }[]): Amounts {
+  const total: Amounts = { income: 0, expense: 0, fixedCost: 0 };
+  for (const row of rows) {
+    total.income += toSatang(row.income);
+    total.expense += toSatang(row.expense);
+    total.fixedCost += toSatang(row.fixedCost);
+  }
+  return total;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Today's date in Thailand (UTC+7, no daylight saving), where the stores are. */
+function todayInThailand(): string {
+  const d = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+function lastDayOfMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return `${month}-${pad(new Date(Date.UTC(y!, m!, 0)).getUTCDate())}`;
+}
+
+/**
+ * Totals per calendar month, using the same per-day rules as the daily report (fixed costs
+ * included). Days after today are not counted, so the current month is month-to-date.
+ */
+export async function monthly(filter: { storeId?: number; from: string; to: string }) {
+  const today = todayInThailand();
+  const start = `${filter.from}-01`;
+  let end = lastDayOfMonth(filter.to);
+  if (end > today) end = today;
+
+  const byMonth = new Map<string, { income: string; expense: string; fixedCost: string }[]>();
+  if (start <= end) {
+    const rows = await reportsRepository.daily({ storeId: filter.storeId, from: start, to: end });
+    for (const row of rows) {
+      const key = row.date.slice(0, 7);
+      const list = byMonth.get(key) ?? [];
+      list.push(row);
+      byMonth.set(key, list);
+    }
+  }
+
+  // Every month in the range is listed, including future ones (with zero days).
+  const months = [];
+  for (let [y, m] = filter.from.split("-").map(Number) as [number, number]; ; ) {
+    const key = `${y}-${pad(m)}`;
+    const rows = byMonth.get(key) ?? [];
+    months.push({ month: key, days: rows.length, ...format(sumDays(rows)) });
+    if (key === filter.to) break;
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return { from: filter.from, to: filter.to, storeId: filter.storeId ?? null, today, months };
+}
+
+/** Totals per store for a date range (all stores, including closed ones with activity). */
+export async function byStore(filter: { from: string; to: string }) {
+  const stores = await storesRepository.list(true);
+  const results = await Promise.all(
+    stores.map(async (store) => {
+      const rows = await reportsRepository.daily({ storeId: store.id, from: filter.from, to: filter.to });
+      return { store, total: sumDays(rows) };
+    }),
+  );
+  return {
+    from: filter.from,
+    to: filter.to,
+    stores: results
+      // Closed stores are only listed when they had activity in the period.
+      .filter(({ store, total }) => store.isActive || total.income + total.expense + total.fixedCost !== 0)
+      .map(({ store, total }) => ({
+        storeId: store.id,
+        storeName: store.name,
+        isActive: store.isActive,
+        ...format(total),
+      })),
   };
 }
 
