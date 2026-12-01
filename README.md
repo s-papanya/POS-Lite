@@ -10,6 +10,9 @@ POS-Lite is a mobile-first web application for manually recording income and cos
   - The first admin is created from the command line; after that, admins create accounts in the app.
 - **Multiple stores**: add, rename, close, and reopen stores. A header selector switches between one store and **all stores combined**, and the choice is remembered on the device.
 - **Recording**: quick entry of income (e.g. the day's sales total) and expenses or costs (ingredients, gas, and so on), with date, category, amount, and note. Entries can be edited and deleted.
+- **Type a message (พิมพ์ข้อความ)**: on the Record page, type (or dictate with the keyboard mic) everything at once, e.g. `วันนี้ลงทุนร้านก๋วยเตี๋ยวซื้อหมู 2 กิโล 500 บาท ไก่ 2 กิโล 500 บาท`. A rule-based parser (no AI service, no cost) splits it into items with quantity, unit and price, recognises the store and วันนี้/เมื่อวาน, and shows a live preview.
+  - Items whose name matches a category or subcategory (หมู → วัตถุดิบ › หมู, แก๊ส → ค่าแก๊ส, ขายได้ → ยอดขาย) or a learned word are recorded immediately.
+  - Anything else (unknown name, no price) is **not** recorded; it waits in **รายการรอตรวจ** (admin, linked from Today and Settings). The admin picks the category, can fix the name/amount, and by default the word is remembered so the next message files it automatically. Learned words can be removed there. Nothing from a message is ever silently dropped.
 - **Fixed costs**: recurring costs, active between a start date and an optional end date. Each day automatically carries its share:
   - **Per day** (e.g. staff wages): by default only on *open days*, meaning days when that store has at least one income entry. Days with no income count as days off.
   - **Per month**: divided by the number of days in that month, and counted every day.
@@ -90,6 +93,10 @@ All endpoints are under `/api`. Everything except `/health` and `/auth/login` re
 | GET, POST · PUT, DELETE `/:id` | `/fixed-costs` | List (`?storeId`), create, update, delete |
 | GET | `/transactions/suggestions` | Recently used suppliers, units and channels |
 | GET | `/audit-logs?from&to[&userId&entity&entityId&storeId&limit]` | **Admin.** Activity log, newest first (dates in Thailand time) |
+| POST | `/quick-entries/preview` · `/quick-entries` | Parse a message (`{message, today}`), or save it (`{message, storeId, date}`) |
+| GET | `/quick-entries/pending/count` | Number of items waiting for approval |
+| GET · POST `/items/:id/approve` · `/items/:id/dismiss` | `/quick-entries/pending` | **Admin.** Pending items; approve (`name, categoryId, amount, quantity?, unit?, remember`) or dismiss |
+| GET · DELETE `/:id` | `/quick-entries/keywords` | **Admin.** Learned words |
 | GET | `/reports/daily?from&to[&storeId]` | Income, expense, fixed cost, total cost, and profit for each day, plus totals |
 | GET | `/reports/by-category?from&to[&storeId]` | Totals by category (recorded entries plus fixed costs) |
 
