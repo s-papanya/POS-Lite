@@ -31,7 +31,7 @@ Preconditions: baseline stack; admin logged in; header store `ร้านทด
 
 ## Gotchas
 
-- `หมู` is in README examples but is **not** a seeded subcategory; it goes to pending in this seed. Use `แก๊ส`/`ขายได้` for guaranteed matches, or add the subcategory first via Settings.
+- `หมู` is in the feature docs' examples (docs/features/quick-entry.md) but is **not** a seeded subcategory; it goes to pending in this seed. Use `แก๊ส`/`ขายได้` for guaranteed matches, or add the subcategory first via Settings.
 - Preview is debounced; wait for text, not a timer. The preview disappears after save (message is cleared).
 - "Today" is the browser's local date — keep `timezoneId: 'Asia/Bangkok'` or the DB date assertion can be off by one around midnight UTC/Bangkok.
 - Two elements are named `บันทึก` (nav link and submit button); use `getByRole('button', …, exact: true)`.
