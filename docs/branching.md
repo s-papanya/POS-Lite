@@ -1,5 +1,14 @@
 # Branches and releases
 
+## Environments
+
+| Environment | Where | Database | Deploys |
+| --- | --- | --- | --- |
+| **DEV** | your own computer (`localhost`) | Postgres in Docker Compose | never; run `docker compose up -d` and `npm run dev` (see [development.md](development.md)) |
+| **PROD** | AWS (the live app) | Neon | when `main` changes |
+
+Nothing is deployed from `develop` or `hotfix`.
+
 ## Long-lived branches
 
 | Branch | What it is | How changes get in |
@@ -49,6 +58,17 @@ Only for changes that stand alone. If it needs something that is only in `develo
    `fix/<what>` and open a pull request into `hotfix`.
 2. Open a pull request **`hotfix` → `main`** and merge right away. The deploy starts; the sync workflow merges
    it into `develop`.
+
+## Protect the long-lived branches
+
+**Never delete `main`, `develop` or `hotfix`.** Work branches can be deleted once merged. To make this safe
+and automatic:
+
+1. Settings → Rules → Rulesets → **New branch ruleset**, target `main`, `develop` and `hotfix`, and turn on
+   **Restrict deletions** and **Block force pushes**.
+2. Only then turn on Settings → General → **Automatically delete head branches**. Without step 1, merging a
+   `develop` → `main` (or `hotfix` → `main`) pull request would delete `develop` (or `hotfix`), because it is
+   that pull request's head branch.
 
 ## Avoiding conflicts
 
