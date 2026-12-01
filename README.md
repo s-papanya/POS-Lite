@@ -146,12 +146,25 @@ Run from the repository root.
 
 To change the schema, add a new file such as `apps/backend/database/migrations/002_<name>.sql`. Never edit a migration that has already been applied.
 
-## Branches and releases
+## Environments and releases
 
-- **`develop`** collects finished work. Pull requests go here first. CI runs the tests, but **nothing is deployed**, so the live app stays as it is.
-- **`main`** is what is live. Pushing or merging to `main` runs the Deploy workflow (tests, migrations, Terraform), and the change goes live within minutes.
+| Environment | Where | Database | Deploys |
+| --- | --- | --- | --- |
+| **DEV** | your own computer (`localhost`) | Postgres in Docker Compose | never; run `docker compose up -d` and `npm run dev` (see [Getting Started](#getting-started)) |
+| **PROD** | AWS (the live app) | Neon | when `main` changes |
+
+Branches:
+
+- **Feature branches** (e.g. `claude/...`) hold work in progress. Each one goes into `develop` through a pull request; CI runs the tests on it.
+- **`develop`** collects finished work that is waiting to be released. **Nothing is deployed** from it, so the live app stays as it is.
+- **`main`** is what is live. Merging into `main` runs the Deploy workflow (tests, migrations, Terraform), and the change goes live within minutes.
 - **To release**, open a pull request from `develop` to `main` and merge it once you are ready for users to see the changes.
 - If a fix is urgent, it can go straight to `main`. Afterwards, merge `main` back into `develop` so the two stay in step.
+
+**Never delete `develop` or `main`.** Feature branches can be deleted once they are merged. To make this safe and automatic:
+
+1. Protect both branches: Settings → Rules → Rulesets → **New branch ruleset**, target `develop` and `main`, and turn on **Restrict deletions** (and **Block force pushes**).
+2. Only then, turn on Settings → General → **Automatically delete head branches**. Without step 1, merging a `develop` → `main` pull request would delete `develop`, because it is that pull request's head branch.
 
 ## Tests
 
