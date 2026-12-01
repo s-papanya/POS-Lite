@@ -1,13 +1,11 @@
-# Deploys to AWS (Lambda + CloudFront + S3).
-#   push to develop → DEV   (pos-lite-dev, its own database; for trying changes)
-#   push to main    → PROD  (pos-lite, the live app)
-# One-time setup is described in README. Repository variables used:
+# Deploys to AWS (Lambda + CloudFront + S3) on every push to main.
+# One-time setup is described in README, "Deploy (Serverless)". Repository variables used:
 #   AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET, AWS_REGION (outputs of infra/bootstrap)
 name: Deploy
 
 on:
   push:
-    branches: [develop, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,18 +13,12 @@ permissions:
   id-token: write # lets the job assume the AWS role through OIDC (no stored AWS keys)
 
 concurrency:
-  # One deploy at a time per environment; a running deploy is never cancelled halfway.
-  group: deploy-${{ github.ref_name }}
+  group: deploy-production
   cancel-in-progress: false
 
 jobs:
   deploy:
-    # Only these branches deploy (also when started by hand from the Actions tab).
-    if: github.ref_name == 'main' || github.ref_name == 'develop'
     runs-on: ubuntu-latest
-    environment:
-      name: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
-      url: ${{ steps.terraform.outputs.site_url }}
     services:
       postgres:
         image: postgres:17
@@ -44,10 +36,7 @@ jobs:
           --health-retries 10
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-      # Per-environment settings. PROD keeps its original names, state and parameter unchanged.
-      PROJECT_NAME: ${{ github.ref_name == 'main' && 'pos-lite' || 'pos-lite-dev' }}
-      DATABASE_URL_PARAM: ${{ github.ref_name == 'main' && '/pos-lite/database-url' || '/pos-lite/dev/database-url' }}
-      TF_STATE_KEY: ${{ github.ref_name == 'main' && 'pos-lite/terraform.tfstate' || 'pos-lite/dev/terraform.tfstate' }}
+      DATABASE_URL_PARAM: /pos-lite/database-url
     steps:
       - uses: actions/checkout@v7
 
@@ -70,7 +59,7 @@ jobs:
       - name: Tests
         run: npm test
         env:
-          # A throwaway database in the job's own Postgres container, never a real one.
+          # A throwaway database in the job's own Postgres container, never production.
           TEST_DATABASE_URL: postgres://pos_lite@localhost:5432/pos_lite_test
 
       - name: AWS credentials
@@ -91,17 +80,12 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform apply
-        id: terraform
         working-directory: infra/terraform
         run: |
           terraform init -input=false \
             -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
-            -backend-config="region=${AWS_REGION}" \
-            -backend-config="key=${TF_STATE_KEY}"
+            -backend-config="region=${AWS_REGION}"
           terraform apply -input=false -auto-approve \
             -var="aws_region=${AWS_REGION}" \
-            -var="project_name=${PROJECT_NAME}" \
             -var="database_url_parameter=${DATABASE_URL_PARAM}"
-          SITE_URL="$(terraform output -raw site_url)"
-          echo "site_url=${SITE_URL}" >> "$GITHUB_OUTPUT"
-          echo "### Deployed to ${{ github.ref_name == 'main' && 'PROD' || 'DEV' }}: ${SITE_URL}" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Deployed: $(terraform output -raw site_url)" >> "$GITHUB_STEP_SUMMARY"
