@@ -8,6 +8,7 @@ interface Amounts {
   income: number;
   expense: number;
   fixedCost: number;
+  salesLinkedCost: number;
 }
 
 function format(a: Amounts) {
@@ -16,18 +17,22 @@ function format(a: Amounts) {
     expense: fromSatang(a.expense),
     fixedCost: fromSatang(a.fixedCost),
     totalCost: fromSatang(a.expense + a.fixedCost),
+    salesLinkedCost: fromSatang(a.salesLinkedCost),
     // Profit = income − recorded expenses − the day's share of fixed costs.
     profit: fromSatang(a.income - a.expense - a.fixedCost),
   };
 }
 
 /** Sums day rows (as satang) into totals. */
-function sumDays(rows: { income: string; expense: string; fixedCost: string }[]): Amounts {
-  const total: Amounts = { income: 0, expense: 0, fixedCost: 0 };
+function sumDays(
+  rows: { income: string; expense: string; fixedCost: string; salesLinkedCost: string }[],
+): Amounts {
+  const total: Amounts = { income: 0, expense: 0, fixedCost: 0, salesLinkedCost: 0 };
   for (const row of rows) {
     total.income += toSatang(row.income);
     total.expense += toSatang(row.expense);
     total.fixedCost += toSatang(row.fixedCost);
+    total.salesLinkedCost += toSatang(row.salesLinkedCost);
   }
   return total;
 }
@@ -55,7 +60,7 @@ export async function monthly(filter: { storeId?: number; from: string; to: stri
   let end = lastDayOfMonth(filter.to);
   if (end > today) end = today;
 
-  const byMonth = new Map<string, { income: string; expense: string; fixedCost: string }[]>();
+  const byMonth = new Map<string, Parameters<typeof sumDays>[0]>();
   if (start <= end) {
     const rows = await reportsRepository.daily({ storeId: filter.storeId, from: start, to: end });
     for (const row of rows) {
@@ -108,17 +113,19 @@ export async function byStore(filter: { from: string; to: string }) {
 
 export async function daily(filter: ReportFilter) {
   const rows = await reportsRepository.daily(filter);
-  const total: Amounts = { income: 0, expense: 0, fixedCost: 0 };
+  const total: Amounts = { income: 0, expense: 0, fixedCost: 0, salesLinkedCost: 0 };
 
   const days = rows.map((row) => {
     const amounts: Amounts = {
       income: toSatang(row.income),
       expense: toSatang(row.expense),
       fixedCost: toSatang(row.fixedCost),
+      salesLinkedCost: toSatang(row.salesLinkedCost),
     };
     total.income += amounts.income;
     total.expense += amounts.expense;
     total.fixedCost += amounts.fixedCost;
+    total.salesLinkedCost += amounts.salesLinkedCost;
     return { date: row.date, ...format(amounts) };
   });
 

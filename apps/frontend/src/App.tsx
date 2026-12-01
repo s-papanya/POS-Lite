@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { StoresProvider } from './features/stores/StoresProvider'
 import { AppLayout } from './layouts/AppLayout'
+import { ActivityPage } from './pages/ActivityPage'
 import { EditTransactionPage } from './pages/EditTransactionPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { RecordPage } from './pages/RecordPage'
@@ -22,6 +23,7 @@ function App() {
               <Route path="transactions/:id" element={<EditTransactionPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="activity" element={<ActivityPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

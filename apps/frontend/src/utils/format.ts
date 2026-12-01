@@ -81,3 +81,23 @@ export function percentChange(current: number, previous: number): number | null 
 
 /** Last day of the month of `month` ("YYYY-MM") as "YYYY-MM-DD". */
 export const lastDayOf = (month: string) => monthRange(month).to
+
+const timeFormat = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit' })
+const dateTimeFormat = new Intl.DateTimeFormat('th-TH', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** Timestamp (ISO string from the API) → "14:05". */
+export const formatTime = (timestamp: string) => timeFormat.format(new Date(timestamp))
+/** Timestamp → "30 พ.ย. 69 14:05". */
+export const formatDateTime = (timestamp: string) => dateTimeFormat.format(new Date(timestamp))
+/** Local calendar date of a timestamp, "YYYY-MM-DD". */
+export const dateOfTimestamp = (timestamp: string) => toISODate(new Date(timestamp))
+
+export function formatPercent(ratio: number, digits = 0): string {
+  return `${(ratio * 100).toFixed(digits)}%`
+}

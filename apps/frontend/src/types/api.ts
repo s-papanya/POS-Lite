@@ -41,6 +41,37 @@ export interface Transaction {
   categoryName: string
   amount: string
   note: string | null
+  /** Optional details. */
+  quantity: string | null
+  unit: string | null
+  unitPrice: string | null
+  supplier: string | null
+  channel: string | null
+  customerCount: number | null
+  paymentMethod: PaymentMethod | null
+  createdAt: string
+  createdByName: string | null
+  updatedAt: string | null
+  updatedByName: string | null
+}
+
+export type PaymentMethod = 'cash' | 'transfer' | 'card' | 'credit' | 'other'
+
+export type AuditAction = 'create' | 'update' | 'delete'
+export type AuditEntity = 'transaction' | 'fixed_cost' | 'store' | 'category' | 'user'
+
+export interface AuditLog {
+  id: string
+  userId: number | null
+  userName: string
+  action: AuditAction
+  entity: AuditEntity
+  entityId: number
+  storeId: number | null
+  storeName: string | null
+  summary: string
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
   createdAt: string
 }
 
@@ -67,6 +98,8 @@ export interface DayTotals {
   expense: string
   fixedCost: string
   totalCost: string
+  /** Part of fixedCost charged as % of sales. */
+  salesLinkedCost: string
   profit: string
 }
 

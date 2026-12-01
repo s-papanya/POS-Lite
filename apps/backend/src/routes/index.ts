@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/auth";
+import { auditRoutes } from "./audit.routes";
 import { authRoutes } from "./auth.routes";
 import { categoriesRoutes } from "./categories.routes";
 import { fixedCostsRoutes } from "./fixedCosts.routes";
@@ -27,3 +28,4 @@ apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
 apiRoutes.use("/reports", reportsRoutes);
 apiRoutes.use("/users", usersRoutes); // admin only
+apiRoutes.use("/audit-logs", auditRoutes); // admin only

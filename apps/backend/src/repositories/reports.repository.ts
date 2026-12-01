@@ -14,7 +14,7 @@ export interface ReportFilter {
 //   percent_of_sales  → rate % of the store's income that day (0 on days without sales)
 // Expects $1 = from, $2 = to, $3 = storeId or NULL.
 const FIXED_COST_SHARES = `
-  SELECT d.day::date AS date, f.category_id,
+  SELECT d.day::date AS date, f.category_id, f.period,
          ROUND(CASE f.period
                  WHEN 'daily' THEN f.amount
                  WHEN 'monthly' THEN f.amount / EXTRACT(DAY FROM date_trunc('month', d.day)
@@ -40,6 +40,8 @@ export interface DailyRow {
   income: string;
   expense: string;
   fixedCost: string;
+  /** The part of fixedCost charged as a % of sales (it grows with sales, so it is variable). */
+  salesLinkedCost: string;
 }
 
 /** One row per day in the range (including days with no records). */
@@ -57,12 +59,15 @@ export async function daily({ storeId, from, to }: ReportFilter): Promise<DailyR
         GROUP BY date
      ),
      fc AS (
-       SELECT date, SUM(share) AS fixed_cost FROM (${FIXED_COST_SHARES}) shares GROUP BY date
+       SELECT date, SUM(share) AS fixed_cost,
+              SUM(share) FILTER (WHERE period = 'percent_of_sales') AS sales_linked
+         FROM (${FIXED_COST_SHARES}) shares GROUP BY date
      )
      SELECT to_char(days.date, 'YYYY-MM-DD') AS date,
             COALESCE(tx.income, 0)::text AS income,
             COALESCE(tx.expense, 0)::text AS expense,
-            COALESCE(fc.fixed_cost, 0)::text AS "fixedCost"
+            COALESCE(fc.fixed_cost, 0)::text AS "fixedCost",
+            COALESCE(fc.sales_linked, 0)::text AS "salesLinkedCost"
        FROM days
        LEFT JOIN tx ON tx.date = days.date
        LEFT JOIN fc ON fc.date = days.date

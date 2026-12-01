@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api } from '../services/api'
 import { useApi } from '../hooks/useApi'
-import type { CategoryReport, DailyReport, StoreReport } from '../types/api'
+import type { CategoryReport, DailyReport, StoreReport, Transaction } from '../types/api'
 import { Card, ErrorText, Loading, MonthStepper, PageTitle } from '../components/ui'
+import { analyze } from '../features/reports/analysis'
 import { BarChart, type BarDatum } from '../features/reports/BarChart'
+import { BusinessInsights } from '../features/reports/BusinessInsights'
 import { CategoryBreakdown } from '../features/reports/CategoryBreakdown'
 import { MonthSummary } from '../features/reports/MonthSummary'
 import { StoreComparison } from '../features/reports/StoreComparison'
@@ -48,16 +50,20 @@ export function ReportsPage() {
   const { data, error, loading } = useApi(key, async () => {
     const query = { storeId: selectedStoreId, from: range.from, to }
     const prev = previousPeriod(month, today)
-    const [daily, byCategory, previous, byStore] = await Promise.all([
+    const [daily, byCategory, previous, byStore, list] = await Promise.all([
       api.get<DailyReport>('/reports/daily', query),
       api.get<CategoryReport>('/reports/by-category', query),
       api.get<DailyReport>('/reports/daily', { storeId: selectedStoreId, ...prev }),
       compareStores ? api.get<StoreReport>('/reports/by-store', { from: range.from, to }) : Promise.resolve(null),
+      api.get<{ transactions: Transaction[] }>('/transactions', query),
     ])
-    return { daily, byCategory, previous, byStore }
+    return { daily, byCategory, previous, byStore, transactions: list.transactions }
   })
 
   const expenses = data?.byCategory.categories.filter((c) => c.kind === 'expense') ?? []
+  const analysis = data
+    ? analyze({ daily: data.daily, expenses, transactions: data.transactions })
+    : null
   const bars: BarDatum[] =
     data?.daily.days.map((d) => ({
       key: d.date,
@@ -136,6 +142,8 @@ export function ReportsPage() {
             <h2 className="mb-3 font-semibold">ต้นทุนแยกตามหมวด</h2>
             <CategoryBreakdown rows={expenses} total={Number(data.daily.total.totalCost)} />
           </Card>
+
+          {analysis && <BusinessInsights analysis={analysis} />}
 
           {data.byStore && data.byStore.stores.length >= 2 && (
             <Card>
