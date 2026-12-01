@@ -1,15 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { pageRoutes } from './app/pages'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { StoresProvider } from './features/stores/StoresProvider'
 import { AppLayout } from './layouts/AppLayout'
-import { ActivityPage } from './pages/ActivityPage'
-import { EditTransactionPage } from './pages/EditTransactionPage'
-import { HistoryPage } from './pages/HistoryPage'
-import { RecordPage } from './pages/RecordPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { TodayPage } from './pages/TodayPage'
 
+// Pages register themselves in pages/<name>/route.ts; nothing here changes when a page is added.
 function App() {
   return (
     <AuthProvider>
@@ -17,13 +12,13 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<AppLayout />}>
-              <Route index element={<TodayPage />} />
-              <Route path="record" element={<RecordPage />} />
-              <Route path="history" element={<HistoryPage />} />
-              <Route path="transactions/:id" element={<EditTransactionPage />} />
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="activity" element={<ActivityPage />} />
+              {pageRoutes.map(({ path, Component }) =>
+                path === '/' ? (
+                  <Route key={path} index element={<Component />} />
+                ) : (
+                  <Route key={path} path={path} element={<Component />} />
+                ),
+              )}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../services/api'
-import { useApi } from '../hooks/useApi'
-import type { DailyReport, Transaction } from '../types/api'
-import { Card, ErrorText, Loading, Stepper } from '../components/ui'
-import { SummaryCards } from '../features/reports/SummaryCards'
-import { TransactionList } from '../features/transactions/TransactionList'
-import { useStores } from '../features/stores/storesContext'
-import { useAuth } from '../features/auth/authContext'
-import { addDays, formatDate, formatMoney, todayISO } from '../utils/format'
+import { api } from '../../services/api'
+import { useApi } from '../../hooks/useApi'
+import type { DailyReport, Transaction } from '../../types/api'
+import { Card, ErrorText, Loading, Stepper } from '../../components/ui'
+import { SummaryCards } from '../../features/reports/SummaryCards'
+import { TransactionList } from '../../features/transactions/TransactionList'
+import { useStores } from '../../features/stores/storesContext'
+import { useAuth } from '../../features/auth/authContext'
+import { addDays, formatDate, formatMoney, todayISO } from '../../utils/format'
 
 export function TodayPage() {
   const { selectedStoreId, activeStores } = useStores()
@@ -24,6 +24,10 @@ export function TodayPage() {
     ])
     return { report, transactions: list.transactions }
   })
+
+  const { data: pending } = useApi(isAdmin ? 'quick-pending-count' : null, () =>
+    api.get<{ count: number }>('/quick-entries/pending/count'),
+  )
 
   if (activeStores.length === 0) {
     return (
@@ -64,6 +68,15 @@ export function TodayPage() {
         </label>
       </Stepper>
 
+      {pending && pending.count > 0 && (
+        <Link
+          to="/pending"
+          className="flex items-center justify-between rounded-2xl bg-amber-50 px-4 py-3 text-amber-900 shadow-sm"
+        >
+          <span>⏳ มี {pending.count} รายการรอตรวจ</span>
+          <span className="font-medium">ตรวจ →</span>
+        </Link>
+      )}
       <ErrorText message={error} />
       {loading && !data && <Loading />}
       {data && (

@@ -6,6 +6,7 @@ import { Button, Card, ErrorText, Loading } from '../../components/ui'
 import { formatMoney, formatShortDate, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
 import { FixedCostForm } from './FixedCostForm'
+import { useCategories } from '../categories/useCategories'
 
 function periodLabel(f: FixedCost) {
   if (f.period === 'percent_of_sales') return 'ของยอดขาย'
@@ -13,7 +14,7 @@ function periodLabel(f: FixedCost) {
   return f.openDaysOnly ? 'ต่อวันที่เปิดร้าน' : 'ต่อวัน (ทุกวัน)'
 }
 
-export function FixedCostsSettings({ categories }: { categories: Category[] }) {
+function FixedCostsCard({ categories }: { categories: Category[] }) {
   const { selectedStoreId, activeStores } = useStores()
   // null = list only, 'new' = add form, number = editing that id
   const [editing, setEditing] = useState<number | 'new' | null>(null)
@@ -83,4 +84,11 @@ export function FixedCostsSettings({ categories }: { categories: Category[] }) {
       )}
     </Card>
   )
+}
+
+/** Settings section: recurring costs per store (admin). */
+export function FixedCostsSettings() {
+  const { categories, error } = useCategories()
+  if (!categories) return error ? <ErrorText message={error} /> : <Loading />
+  return <FixedCostsCard categories={categories} />
 }

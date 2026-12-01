@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../services/api'
 import type { Category, Kind } from '../../types/api'
-import { Button, Card, ErrorText, Segmented } from '../../components/ui'
+import { Button, Card, ErrorText, Loading, Segmented } from '../../components/ui'
+import { useCategories } from '../categories/useCategories'
 
 function ToggleChip({ category, busy, onToggle, small }: { category: Category; busy: boolean; onToggle: () => void; small?: boolean }) {
   return (
@@ -19,7 +20,7 @@ function ToggleChip({ category, busy, onToggle, small }: { category: Category; b
   )
 }
 
-export function CategoriesSettings({ categories, reload }: { categories: Category[]; reload: () => void }) {
+function CategoriesCard({ categories, reload }: { categories: Category[]; reload: () => void }) {
   const [kind, setKind] = useState<Kind>('expense')
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -109,4 +110,11 @@ export function CategoriesSettings({ categories, reload }: { categories: Categor
       <ErrorText message={error} />
     </Card>
   )
+}
+
+/** Settings section: add categories and subcategories, hide or show them (admin). */
+export function CategoriesSettings() {
+  const { categories, error, reload } = useCategories()
+  if (!categories) return error ? <ErrorText message={error} /> : <Loading />
+  return <CategoriesCard categories={categories} reload={reload} />
 }
