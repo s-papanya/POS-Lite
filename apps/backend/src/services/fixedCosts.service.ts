@@ -11,7 +11,7 @@ async function validateRefs(body: FixedCostBody) {
   await categoriesService.requireExisting(body.categoryId, "expense");
 }
 
-async function requireFixedCost(id: number) {
+export async function requireFixedCost(id: number) {
   const fixedCost = await fixedCostsRepository.findById(id);
   if (!fixedCost) throw notFound("Fixed cost");
   return fixedCost;

@@ -49,3 +49,9 @@ export async function createOrReset(username: string, password: string, displayN
   if (!result.created) await authRepository.deleteSessionsForUser(result.id);
   return result;
 }
+
+export async function requireUser(id: number) {
+  const user = await usersRepository.findById(id);
+  if (!user) throw notFound("User");
+  return user;
+}
