@@ -1,4 +1,4 @@
-# One-time setup, applied by hand with local state (see README, "Deploy (Serverless)"):
+# One-time setup, applied by hand with local state (see docs/deploy-aws.md):
 #   - an S3 bucket for the main stack's Terraform state
 #   - GitHub Actions OIDC trust, so the deploy workflow needs no stored AWS keys
 #   - the IAM role the workflow assumes, limited to this project's resources

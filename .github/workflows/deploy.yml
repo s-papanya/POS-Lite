@@ -1,5 +1,5 @@
 # Deploys to AWS (Lambda + CloudFront + S3) on every push to main.
-# One-time setup is described in README, "Deploy (Serverless)". Repository variables used:
+# One-time setup is described in docs/deploy-aws.md. Repository variables used:
 #   AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET, AWS_REGION (outputs of infra/bootstrap)
 name: Deploy
 

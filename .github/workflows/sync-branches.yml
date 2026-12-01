@@ -1,0 +1,32 @@
+# Rule (docs/branching.md): every long-lived branch stays in step with main.
+# After each push to main, merge main into develop and hotfix. On a conflict, a pull request
+# main → <branch> is opened for a person to resolve, and this run is marked failed.
+name: Sync branches with main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Merge main into develop and hotfix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash .github/scripts/sync-branches.sh develop hotfix
