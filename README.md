@@ -20,6 +20,7 @@ POS-Lite is a mobile-first web application for manually recording income and cos
 - **Business analysis** (Reports): KPIs (net margin, average daily sales, break-even sales per day, average spend per bill) and rule-based advice built on marketing and management principles: break-even (CVP), food-cost % vs. price (4P Price), Pareto 80/20 of costs, operating leverage, trend vs. the same days of the previous month, best/slowest weekday (4P Promotion), upsell/cross-sell, sales-channel mix (4P Place) and supplier concentration (Five Forces). Recorded expenses are treated as variable costs; per-day and per-month fixed costs as fixed.
 - **Detailed entries** (optional, under "รายละเอียดเพิ่มเติม"): expenses take quantity, unit, unit price (fills in the amount) and supplier; income takes sales channel and number of bills/customers; both take payment method.
 - **Activity log** (admin, Settings → บันทึกกิจกรรม): every create, update and delete of entries, fixed costs, stores, categories and users, with who, when, and the before → after values. Each entry also shows who recorded it and when, and who last edited it. Passwords are never logged.
+- **Recipe costing** (Settings → สูตรและต้นทุนขนม): ingredient prices as bought (e.g. 1000 กรัม for 45 baht) and fixed recipes (ingredients per batch, pieces per batch, optional selling price). Shows the planned cost per batch and per piece, cost as % of the selling price, gross profit per piece, and which ingredients make up most of the cost. Changing an ingredient's price recalculates every recipe. Recipes are shared by all stores; everyone can view them, admins edit them. Comparing the recipe with what baking really used is planned next.
 - **Categories and subcategories**: default income and expense categories, which can be extended or hidden, plus one level of subcategories (e.g. วัตถุดิบ › หมู, ผัก). An entry may use a main category or one of its subcategories. Reports show each main category with a breakdown by subcategory.
 
 Planned next: recording sales per product. The `transactions` table already holds daily income totals; per-product sales can be added as new tables that roll up into it, without changing reports.
@@ -88,6 +89,8 @@ All endpoints are under `/api`. Everything except `/health` and `/auth/login` re
 | GET, POST · PATCH `/:id` | `/categories` | List, create, update (name, isActive) |
 | GET, POST · GET, PUT, DELETE `/:id` | `/transactions` | List (`?from&to[&storeId]`), create, read, update, delete |
 | GET, POST · PUT, DELETE `/:id` | `/fixed-costs` | List (`?storeId`), create, update, delete |
+| GET, POST · PUT, DELETE `/:id` | `/ingredients` | Ingredient prices (writes **admin**; delete refused while a recipe uses it) |
+| GET, POST · PUT, DELETE `/:id` | `/recipes` | Recipes with their ingredient lines (writes **admin**) |
 | GET | `/transactions/suggestions` | Recently used suppliers, units and channels |
 | GET | `/audit-logs?from&to[&userId&entity&entityId&storeId&limit]` | **Admin.** Activity log, newest first (dates in Thailand time) |
 | GET | `/reports/daily?from&to[&storeId]` | Income, expense, fixed cost, total cost, and profit for each day, plus totals |

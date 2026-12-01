@@ -43,6 +43,15 @@ export function SettingsPage() {
     <>
       <PageTitle>ตั้งค่า</PageTitle>
       <InstallAppCard />
+      <Link to="/recipes" className="block">
+        <Card className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block font-semibold">สูตรและต้นทุนขนม</span>
+            <span className="block text-xs text-stone-500">ราคาวัตถุดิบ สูตร และต้นทุนต่อชิ้นของขนมแต่ละอย่าง</span>
+          </span>
+          <span className="text-brand">→</span>
+        </Card>
+      </Link>
       {user?.role === 'admin' && <AdminSettings />}
       <AccountSettings />
     </>

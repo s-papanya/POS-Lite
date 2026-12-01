@@ -4,6 +4,7 @@ import { auditRoutes } from "./audit.routes";
 import { authRoutes } from "./auth.routes";
 import { categoriesRoutes } from "./categories.routes";
 import { fixedCostsRoutes } from "./fixedCosts.routes";
+import { ingredientsRoutes, recipesRoutes } from "./recipes.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
 import { transactionsRoutes } from "./transactions.routes";
@@ -27,5 +28,7 @@ apiRoutes.use("/categories", categoriesRoutes);
 apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
 apiRoutes.use("/reports", reportsRoutes);
+apiRoutes.use("/ingredients", ingredientsRoutes);
+apiRoutes.use("/recipes", recipesRoutes);
 apiRoutes.use("/users", usersRoutes); // admin only
 apiRoutes.use("/audit-logs", auditRoutes); // admin only
