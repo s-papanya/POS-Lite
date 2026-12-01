@@ -4,10 +4,12 @@ Thai, mobile-first store finance app (React + Express + PostgreSQL). Start with 
 
 ## Branches
 
-- `main` is production and deploys on every push: never commit or open feature pull requests against it.
-- New work: base on `feat` and open the pull request into `feat`.
-- Urgent fix that must go live now: base on `hotfix` and open the pull request into `hotfix`; then
-  `hotfix` → `main`, then `main` → `feat`. Full workflow: docs/branching.md.
+- `main` is production and deploys on every push. Change it only through pull requests.
+- Bigger or unfinished work: base on `develop`, pull request into `develop` (released later as `develop` → `main`).
+- Small feature to ship now: base on `main`, pull request into `main`.
+- Emergency patch: base on `hotfix`, then `hotfix` → `main`.
+- Every long-lived branch stays in step with `main`; a workflow merges `main` into `develop` and `hotfix` after
+  each push. Full workflow: docs/branching.md.
 
 ## Keep changes from conflicting
 

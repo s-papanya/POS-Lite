@@ -1,37 +1,56 @@
 # Branches and releases
 
-| Branch | What it is | Who writes to it |
+## Long-lived branches
+
+| Branch | What it is | How changes get in |
 | --- | --- | --- |
-| `main` | Production. **Every push deploys to AWS** (`.github/workflows/deploy.yml`). | Only merges from `feat` (a release) or `hotfix` (an urgent fix). Never commit here directly. |
-| `feat` | New work that is not live yet. Features collect here until you release. | Pull requests from work branches. |
-| `hotfix` | Urgent fixes that must go live now. Kept equal to `main` between fixes. | Pull requests from fix branches, or small commits directly. |
+| `main` | Production. **Every push deploys to AWS** (`.github/workflows/deploy.yml`). | Pull requests only: a release from `develop`, a small feature, or an emergency fix from `hotfix`. Never commit here directly. |
+| `develop` | Bigger or unfinished work that should not go live yet. | Pull requests from `feature/<what>` branches. |
+| `hotfix` | Emergency patches that must go live now. | Commits or pull requests from `fix/<what>` branches. |
 
-Work branches are short-lived and named by what they do, in lowercase with hyphens:
-`feature/<what>` (e.g. `feature/sales-per-product`) for features and `fix/<what>` (e.g. `fix/report-rounding`)
-for fixes. Delete them after merging. (Not `feat/...`: Git cannot have a branch `feat` and branches under
-`feat/` at the same time.) Claude Code cloud sessions name their own branches `claude/<random>`;
-treat those as work branches and point their pull requests at `feat` or `hotfix` as below.
+There is no long-lived `feat` branch: a small feature is a short-lived branch from `main` straight back into `main`.
 
-## New feature (not urgent)
+## The sync rule
 
-1. Branch from `feat`: `git switch feat && git pull && git switch -c feature/<what>`.
-2. Commit, push, open a pull request **into `feat`**. CI runs the tests.
-3. Merge. Nothing is deployed yet.
+**Every long-lived branch stays in step with `main`.** After every push to `main`, the
+`Sync branches with main` workflow (`.github/workflows/sync-branches.yml`) merges `main` into `develop`
+and `hotfix` automatically. If a merge conflicts it pushes nothing, opens a pull request `main` → `<branch>`
+and fails the run (GitHub emails you); resolve it by merging `main` into that branch locally, fixing the
+conflicts, and pushing. It can also be run by hand from the Actions tab.
 
-## Release (put everything in `feat` live)
+Short-lived branches follow the same rule by hand: merge their base branch into them before opening the
+pull request, so conflicts show up early and small.
 
-1. Open a pull request **`feat` → `main`** and merge it. The deploy starts.
-2. Bring `hotfix` up to date: merge `main` into `hotfix` (pull request `main` → `hotfix`, or `git switch hotfix && git merge --ff-only origin/main && git push`).
+## Work branches
 
-## Urgent fix (must be live now)
+Short-lived, named by what they do, lowercase with hyphens: `feature/<what>` (e.g.
+`feature/recipe-costing`) and `fix/<what>` (e.g. `fix/report-rounding`). Delete them after merging.
+Claude Code cloud sessions name their own branches `claude/<random>`; treat those as work branches and
+point their pull requests at the right base as below.
 
-1. Branch from `hotfix` (which equals `main`): `git switch hotfix && git pull && git switch -c fix/<what>`.
-2. Commit, push, open a pull request **into `hotfix`**, merge.
-3. Open a pull request **`hotfix` → `main`** and merge. The deploy starts.
-4. Merge `main` into `feat` (pull request `main` → `feat`) so the fix is not lost or undone by the next release.
+## Bigger work (not live yet)
+
+1. `git switch develop && git pull && git switch -c feature/<what>`
+2. Commit, push, open a pull request **into `develop`**. CI runs the tests. Merge.
+3. **Release** when ready: open a pull request **`develop` → `main`** and merge it. The deploy starts, and the
+   sync workflow brings `hotfix` up to date.
+
+## Small feature to ship now
+
+1. `git switch main && git pull && git switch -c feature/<what>`
+2. Commit, push, open a pull request **into `main`**. Merge when CI passes. The deploy starts; the sync
+   workflow merges it into `develop` and `hotfix`.
+
+Only for changes that stand alone. If it needs something that is only in `develop`, it goes through `develop`.
+
+## Emergency patch
+
+1. `git switch hotfix && git pull` (it equals `main` plus any patch in progress), then commit, or branch
+   `fix/<what>` and open a pull request into `hotfix`.
+2. Open a pull request **`hotfix` → `main`** and merge right away. The deploy starts; the sync workflow merges
+   it into `develop`.
 
 ## Avoiding conflicts
 
 Keep each branch to one feature and touch only that feature's files; [architecture.md](architecture.md)
-lists where each kind of change goes. Merge `feat` into your work branch now and then (or before opening
-the pull request) so conflicts show up early and small.
+lists where each kind of change goes.

@@ -41,7 +41,7 @@ Open <http://localhost:5173>. Details, environment variables, commands and tests
 | --- | --- |
 | Setup, environment variables, commands, tests | [docs/development.md](docs/development.md) |
 | Technology, project structure, **where to make each kind of change** | [docs/architecture.md](docs/architecture.md) |
-| Branches (`main`, `feat`, `hotfix`) and releasing | [docs/branching.md](docs/branching.md) |
+| Branches (`main`, `develop`, `hotfix`), the sync rule, releasing | [docs/branching.md](docs/branching.md) |
 | API rules (each feature file lists its endpoints) | [docs/api.md](docs/api.md) |
 | Deploy on AWS serverless (recommended), backups | [docs/deploy-aws.md](docs/deploy-aws.md) |
 | Deploy on one Lightsail server | [docs/deploy-lightsail.md](docs/deploy-lightsail.md) |
