@@ -5,17 +5,18 @@ locals {
   frontend_files = fileset(local.frontend_dist, "**")
 
   content_types = {
-    html  = "text/html; charset=utf-8"
-    js    = "text/javascript; charset=utf-8"
-    css   = "text/css; charset=utf-8"
-    svg   = "image/svg+xml"
-    png   = "image/png"
-    jpg   = "image/jpeg"
-    ico   = "image/x-icon"
-    json  = "application/json"
-    txt   = "text/plain; charset=utf-8"
-    webp  = "image/webp"
-    woff2 = "font/woff2"
+    html        = "text/html; charset=utf-8"
+    js          = "text/javascript; charset=utf-8"
+    css         = "text/css; charset=utf-8"
+    svg         = "image/svg+xml"
+    png         = "image/png"
+    jpg         = "image/jpeg"
+    ico         = "image/x-icon"
+    json        = "application/json"
+    webmanifest = "application/manifest+json"
+    txt         = "text/plain; charset=utf-8"
+    webp        = "image/webp"
+    woff2       = "font/woff2"
   }
 }
 

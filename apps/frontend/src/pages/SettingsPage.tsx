@@ -4,6 +4,7 @@ import { useAuth } from '../features/auth/authContext'
 import { useCategories } from '../features/categories/useCategories'
 import { AccountSettings } from '../features/settings/AccountSettings'
 import { CategoriesSettings } from '../features/settings/CategoriesSettings'
+import { InstallAppCard } from '../features/settings/InstallAppCard'
 import { FixedCostsSettings } from '../features/settings/FixedCostsSettings'
 import { StoresSettings } from '../features/settings/StoresSettings'
 import { UsersSettings } from '../features/settings/UsersSettings'
@@ -41,6 +42,7 @@ export function SettingsPage() {
   return (
     <>
       <PageTitle>ตั้งค่า</PageTitle>
+      <InstallAppCard />
       {user?.role === 'admin' && <AdminSettings />}
       <AccountSettings />
     </>
