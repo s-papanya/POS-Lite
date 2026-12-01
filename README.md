@@ -146,6 +146,13 @@ Run from the repository root.
 
 To change the schema, add a new file such as `apps/backend/database/migrations/002_<name>.sql`. Never edit a migration that has already been applied.
 
+## Branches and releases
+
+- **`develop`** collects finished work. Pull requests go here first. CI runs the tests, but **nothing is deployed**, so the live app stays as it is.
+- **`main`** is what is live. Pushing or merging to `main` runs the Deploy workflow (tests, migrations, Terraform), and the change goes live within minutes.
+- **To release**, open a pull request from `develop` to `main` and merge it once you are ready for users to see the changes.
+- If a fix is urgent, it can go straight to `main`. Afterwards, merge `main` back into `develop` so the two stay in step.
+
 ## Tests
 
 `npm test` runs Vitest in both workspaces. CI runs it for every pull request, and the deploy workflow runs it before anything reaches AWS.
