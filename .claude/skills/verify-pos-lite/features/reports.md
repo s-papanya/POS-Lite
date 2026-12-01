@@ -1,0 +1,32 @@
+# Reports (รายงาน)
+
+A monthly view for the selected store or all stores: summary cards (กำไร/รายรับ/ต้นทุนรวม with change vs previous month), a cost pie by category, daily profit/loss bars (กำไรขาดทุนรายวัน), costs by category (ต้นทุนแยกตามหมวด), a per-store comparison (เทียบแต่ละร้าน, all-stores view) and rule-based business analysis (วิเคราะห์ธุรกิจ) plus a monthly profit trend (แนวโน้มกำไรรายเดือน).
+
+## Sub-features
+
+- `rp-summary` month totals equal the sum of the daily report (entries + fixed costs).
+- `rp-daily` one bar per day; values match `/api/reports/daily`.
+- `rp-category` cost by category with subcategory breakdown; matches `/api/reports/by-category`.
+- `rp-stores` store comparison appears with header `ทุกร้าน`.
+- `rp-insights` KPI and advice cards render without page errors.
+- `rp-month` MonthStepper `ก่อนหน้า`/`ถัดไป` changes the month.
+
+## How to get to it (user POV)
+
+- Bottom nav `รายงาน`.
+
+## Driving it with Playwright (lib.cjs)
+
+Preconditions: baseline stack with entries this month in both stores (create via quick-entry or the record form, one per store).
+
+- **Open.** `selectStore('ทุกร้าน')`; `nav('รายงาน')` → heading `รายงาน`.
+- **Totals.** Read `section[aria-label="กำไร"]` text; compare with `GET /api/reports/daily?from=<month start>&to=<month end>` `total.profit` (formatted with `th-TH`, max 2 decimals).
+- **Sections.** Headings `กำไรขาดทุนรายวัน`, `ต้นทุนแยกตามหมวด`, `เทียบแต่ละร้าน`, `วิเคราะห์ธุรกิจ` visible. Screenshot.
+- **Store filter.** `selectStore(v.STORES.a)` → `เทียบแต่ละร้าน` disappears and totals equal store A only.
+- **No errors.** `steps.log` contains no `PAGE ERROR`.
+
+## Gotchas
+
+- With no data the page shows empty states; analysis advice needs several days of entries to say anything meaningful — seed across multiple days if proving `rp-insights` content.
+- Change badges compare with the previous month; a fresh DB has none, so badges are absent rather than 0%.
+- Profit card label switches to `ขาดทุน` and red when negative.
