@@ -6,6 +6,7 @@ import { costPerUnit, formatCost } from './costing'
 
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/
 const PRICE = /^\d{1,10}(\.\d{1,2})?$/
+// Small units, so recipes need no conversion (a 1-litre bottle of milk is 1000 มล.).
 const RECIPE_UNITS = ['กรัม', 'มล.', 'ฟอง', 'ชิ้น', 'ใบ', 'ช้อนชา', 'ช้อนโต๊ะ']
 
 const clean = (v: string) => v.replace(/,/g, '').trim()
@@ -69,19 +70,31 @@ export function IngredientForm({ initial, onDone, onCancel }: Props) {
         <span className="mb-1 block text-sm font-medium text-stone-600">ซื้อมาครั้งละ</span>
         <div className="grid grid-cols-[1fr_6rem_1fr] items-center gap-2">
           <input className="field" inputMode="decimal" aria-label="ขนาดที่ซื้อ" placeholder="1000" value={packSize} onChange={(e) => setPackSize(e.target.value)} />
-          <input className="field" list="recipe-units" aria-label="หน่วย" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} />
+          <input className="field" aria-label="หน่วย" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} />
           <div className="flex items-center gap-1">
             <input className="field" inputMode="decimal" aria-label="ราคาที่ซื้อ" placeholder="ราคา" value={packPrice} onChange={(e) => setPackPrice(e.target.value)} />
             <span className="text-sm text-stone-500">บาท</span>
           </div>
         </div>
-        <datalist id="recipe-units">
-          {RECIPE_UNITS.map((u) => <option key={u} value={u} />)}
-        </datalist>
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="เลือกหน่วย">
+          {RECIPE_UNITS.map((u) => (
+            <button
+              key={u}
+              type="button"
+              aria-pressed={unit === u}
+              onClick={() => setUnit(u)}
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                unit === u ? 'border-brand bg-brand text-white' : 'border-stone-300 bg-white text-stone-600'
+              }`}
+            >
+              {u === 'มล.' ? 'มล. (มิลลิลิตร)' : u}
+            </button>
+          ))}
+        </div>
         <p className="mt-1 text-xs text-stone-500">
           {valid
             ? `= ${formatCost(costPerUnit({ packSize: size, packPrice: price }))} บาท ต่อ 1 ${unit || 'หน่วย'} · ในสูตรให้ใส่ปริมาณเป็น “${unit || 'หน่วย'}”`
-            : 'เช่น แป้ง 1 กก. ใส่ 1000 กรัม ราคา 45 บาท · ไข่ 1 แผง ใส่ 30 ฟอง ราคา 120 บาท'}
+            : 'เช่น แป้ง 1 กก. ใส่ 1000 กรัม ราคา 45 บาท · นม 1 ลิตร ใส่ 1000 มล. ราคา 52 บาท · ไข่ 1 แผง ใส่ 30 ฟอง ราคา 120 บาท'}
         </p>
       </div>
       <Label text="หมายเหตุ (ไม่บังคับ)">
