@@ -15,6 +15,7 @@ means adding a file there and one line here.
 - [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries.
 - [Reports and business analysis](docs/features/reports.md): monthly totals, charts, KPIs and advice.
 - [Activity log](docs/features/activity-log.md): who created, changed or deleted what, and when.
+- [Recipe costing](docs/features/recipe-costing.md): ingredient prices and recipes give the planned cost per piece.
 - [Categories and subcategories](docs/features/categories.md): default categories, extendable, one level of subcategories.
 - [Mobile app (PWA)](docs/pwa.md): install on a phone's home screen.
 

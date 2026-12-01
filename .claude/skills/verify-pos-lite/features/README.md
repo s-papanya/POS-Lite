@@ -36,4 +36,5 @@ Every feature has a runnable journey `scripts/journeys/<file>.cjs` with the same
 - [Pending review (รายการรอตรวจ)](./pending-review.md) — admin approves or dismisses quick-entry items, teaches and forgets words.
 - [Fixed costs (ค่าใช้จ่ายประจำ)](./fixed-costs.md) — recurring costs that change each day's profit.
 - [Reports (รายงาน)](./reports.md) — monthly totals, daily profit, cost by category, store comparison, analysis.
+- [Recipe costing (สูตรและต้นทุนขนม)](./recipe-costing.md) — ingredient prices, recipes, cost per piece, recalculation on price change.
 - [Login and roles](./auth-roles.md) — login, users, store management, activity log, member limits.
