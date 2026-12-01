@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Card, ErrorText, Loading, PageTitle, Segmented } from '../components/ui'
-import { useCategories } from '../features/categories/useCategories'
-import { QuickEntryForm } from '../features/quickEntry/QuickEntryForm'
-import { TransactionForm } from '../features/transactions/TransactionForm'
+import { Card, ErrorText, Loading, PageTitle, Segmented } from '../../components/ui'
+import { useCategories } from '../../features/categories/useCategories'
+import { QuickEntryForm } from '../../features/quickEntry/QuickEntryForm'
+import { TransactionForm } from '../../features/transactions/TransactionForm'
 
 type Mode = 'text' | 'form'
 const MODE_KEY = 'pos-lite:record-mode'

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { api } from '../services/api'
-import { useApi } from '../hooks/useApi'
-import type { Category, CategoryKeyword, Kind, PendingQuickItem } from '../types/api'
-import { Button, Card, ErrorText, Label, Loading, PageTitle, Segmented } from '../components/ui'
-import { CategoryPicker } from '../features/categories/CategoryPicker'
-import { useCategories } from '../features/categories/useCategories'
-import { formatDate } from '../utils/format'
+import { api } from '../../services/api'
+import { useApi } from '../../hooks/useApi'
+import type { Category, CategoryKeyword, Kind, PendingQuickItem } from '../../types/api'
+import { Button, Card, ErrorText, Label, Loading, PageTitle, Segmented } from '../../components/ui'
+import { CategoryPicker } from '../../features/categories/CategoryPicker'
+import { useCategories } from '../../features/categories/useCategories'
+import { formatDate } from '../../utils/format'
 
 const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/
 const QUANTITY_PATTERN = /^\d{1,9}(\.\d{1,3})?$/
