@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 640 640"><rect x="-64" y="-64" width="640" height="640" fill="#0f766e"/>
+  <rect width="512" height="512" fill="#0f766e"/>
+  <!-- shop awning -->
+  <path d="M96 128h320v44a40 40 0 0 1-80 0 40 40 0 0 1-80 0 40 40 0 0 1-80 0 40 40 0 0 1-80 0z" fill="#ffffff"/>
+  <path d="M176 172a40 40 0 0 1-80 0v-44h80zM336 172a40 40 0 0 1-80 0v-44h80z" fill="#ccfbf1"/>
+  <!-- rising bars -->
+  <rect x="140" y="300" width="56" height="100" rx="12" fill="#ffffff"/>
+  <rect x="228" y="260" width="56" height="140" rx="12" fill="#ffffff"/>
+  <rect x="316" y="220" width="56" height="180" rx="12" fill="#ffffff"/>
+</svg>

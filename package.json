@@ -13,7 +13,8 @@
     "dev:backend": "npm run dev -w apps/backend",
     "build": "npm run build --workspaces",
     "db:migrate": "npm run db:migrate -w apps/backend",
-    "user:create": "npm run user:create -w apps/backend --"
+    "user:create": "npm run user:create -w apps/backend --",
+    "test": "npm run test --workspaces"
   },
   "keywords": [],
   "type": "commonjs",

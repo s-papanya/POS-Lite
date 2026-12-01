@@ -11,28 +11,9 @@ import { MonthSummary } from '../features/reports/MonthSummary'
 import { StoreComparison } from '../features/reports/StoreComparison'
 import { SummaryCards } from '../features/reports/SummaryCards'
 import { TrendSection } from '../features/reports/TrendSection'
+import { previousPeriod } from '../features/reports/period'
 import { useStores } from '../features/stores/storesContext'
-import {
-  addMonths,
-  dayOfMonth,
-  formatDate,
-  formatMoney,
-  formatShortDate,
-  isNegative,
-  lastDayOf,
-  monthOf,
-  monthRange,
-  todayISO,
-} from '../utils/format'
-
-/** The period to compare with: the whole previous month, or for the current month the same days of it. */
-function previousPeriod(month: string, today: string) {
-  const prev = addMonths(month, -1)
-  const range = monthRange(prev)
-  if (month !== monthOf(today)) return range
-  const sameDay = `${prev}-${String(dayOfMonth(today)).padStart(2, '0')}`
-  return { from: range.from, to: sameDay < lastDayOf(prev) ? sameDay : lastDayOf(prev) }
-}
+import { dayOfMonth, formatDate, formatMoney, formatShortDate, isNegative, monthOf, monthRange, todayISO } from '../utils/format'
 
 export function ReportsPage() {
   const { selectedStoreId, stores } = useStores()

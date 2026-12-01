@@ -140,12 +140,34 @@ Run from the repository root.
 | `npm run user:create -- [--admin] <username> [name]` | Create a user, or reset a user's password and role |
 | `npm run build` | Build both workspaces |
 | `npm run lint -w apps/frontend` | Lint the frontend |
-| `npm run typecheck -w apps/backend` | Type-check the backend |
+| `npm run typecheck -w apps/backend` | Type-check the backend (including tests) |
+| `npm test` | Run all automated tests (needs PostgreSQL, see below) |
 | `npm run start -w apps/backend` | Run the compiled backend (`dist/index.js`) |
 
 To change the schema, add a new file such as `apps/backend/database/migrations/002_<name>.sql`. Never edit a migration that has already been applied.
 
-There is no automated test suite yet.
+## Tests
+
+`npm test` runs Vitest in both workspaces. CI runs it for every pull request, and the deploy workflow runs it before anything reaches AWS.
+
+- **Backend** (`apps/backend/test/`) tests against a real PostgreSQL database, because the profit and fixed-cost rules live in SQL. It covers:
+  - daily, open-days-only, monthly and %-of-sales costs, and start/end dates
+  - category, monthly and per-store totals
+  - login, sessions, roles, validation and the activity log
+  - the Lambda handler
+- **Frontend** (`apps/frontend/src/**/*.test.ts`) tests date helpers, the previous-month comparison and the business analysis.
+
+The backend tests use `TEST_DATABASE_URL`, which defaults to a `pos_lite_test` database on the Docker Compose Postgres. They create the database if needed and **wipe and re-migrate it on every run**. As a safeguard, they refuse to run against any database whose name does not end in `_test`. With `docker compose up -d` running, `npm test` works as is.
+
+## Mobile app (PWA)
+
+The web app can be installed on a phone's home screen and then opens full screen like a normal app. There is an "ติดตั้งแอป" card in Settings; on iPhone, use Safari's Share → "เพิ่มไปยังหน้าจอโฮม".
+
+- `public/manifest.webmanifest` holds the app name, colors, shortcuts and icons.
+- The icons in `public/icons/` are rendered from `apps/frontend/icons/*.svg`.
+- `public/sw.js` is a small hand-written service worker, registered in production builds only. It caches the app files (HTML, JS, CSS, icons) so the app opens quickly, and shows a "no internet" screen when offline.
+- **It never caches `/api` responses**, so every number on screen comes live from the server.
+- After a deploy, the next page load picks up the new version automatically.
 
 ## Deploy (Serverless on AWS, recommended)
 
