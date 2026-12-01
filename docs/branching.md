@@ -7,13 +7,14 @@
 | `hotfix` | Urgent fixes that must go live now. Kept equal to `main` between fixes. | Pull requests from fix branches, or small commits directly. |
 
 Work branches are short-lived and named by what they do, in lowercase with hyphens:
-`feat/<what>` (e.g. `feat/sales-per-product`) for features and `fix/<what>` (e.g. `fix/report-rounding`)
-for fixes. Delete them after merging. Claude Code cloud sessions name their own branches `claude/<random>`;
+`feature/<what>` (e.g. `feature/sales-per-product`) for features and `fix/<what>` (e.g. `fix/report-rounding`)
+for fixes. Delete them after merging. (Not `feat/...`: Git cannot have a branch `feat` and branches under
+`feat/` at the same time.) Claude Code cloud sessions name their own branches `claude/<random>`;
 treat those as work branches and point their pull requests at `feat` or `hotfix` as below.
 
 ## New feature (not urgent)
 
-1. Branch from `feat`: `git switch feat && git pull && git switch -c feat/<what>`.
+1. Branch from `feat`: `git switch feat && git pull && git switch -c feature/<what>`.
 2. Commit, push, open a pull request **into `feat`**. CI runs the tests.
 3. Merge. Nothing is deployed yet.
 
