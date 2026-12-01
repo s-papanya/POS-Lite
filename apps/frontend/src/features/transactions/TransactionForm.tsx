@@ -74,6 +74,13 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
       ? categoryId
       : (kindCategories.find((c) => c.parentId === null)?.id ?? null)
 
+  // Amount ÷ bills = what one customer spends on average; shown live so the bill count has an obvious purpose.
+  const billCount = Number(clean(customerCount))
+  const averageTicket =
+    /^\d{1,7}$/.test(clean(customerCount)) && billCount > 0 && AMOUNT_PATTERN.test(clean(amount)) && Number(clean(amount)) > 0
+      ? Math.round((Number(clean(amount)) / billCount) * 100) / 100
+      : null
+
   /** Quantity × unit price fills in the amount (it can still be edited, e.g. after a discount). */
   function updateLineTotal(nextQuantity: string, nextUnitPrice: string) {
     const q = clean(nextQuantity)
@@ -113,7 +120,7 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
       return setError('กรุณากรอกราคาต่อหน่วยให้ถูกต้อง')
     }
     if (!isExpense && cleanCustomers && !/^\d{1,7}$/.test(cleanCustomers)) {
-      return setError('กรุณากรอกจำนวนบิล / ลูกค้าเป็นจำนวนเต็ม')
+      return setError('กรุณากรอกจำนวนบิลเป็นจำนวนเต็ม')
     }
 
     // Only the details that belong to this kind of entry are sent.
@@ -255,14 +262,31 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
                 </Label>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <Label text="ช่องทางขาย">
-                  <input className="field" list="channels" value={channel} onChange={(e) => setChannel(e.target.value)} maxLength={50} />
-                </Label>
-                <Label text="จำนวนบิล / ลูกค้า">
-                  <input className="field" inputMode="numeric" value={customerCount} onChange={(e) => setCustomerCount(e.target.value)} />
-                </Label>
-              </div>
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Label text="ช่องทางขาย">
+                    <input className="field" list="channels" value={channel} onChange={(e) => setChannel(e.target.value)} maxLength={50} />
+                  </Label>
+                  <Label text="ยอดนี้มาจากกี่บิล">
+                    <input
+                      className="field"
+                      inputMode="numeric"
+                      placeholder="เช่น 35"
+                      value={customerCount}
+                      onChange={(e) => setCustomerCount(e.target.value)}
+                    />
+                  </Label>
+                </div>
+                <p className="-mt-1 text-xs text-stone-500">
+                  {averageTicket !== null ? (
+                    <>
+                      เฉลี่ยลูกค้าจ่าย <span className="font-semibold text-income">{formatMoney(averageTicket)} บาท</span> ต่อบิล
+                    </>
+                  ) : (
+                    'แต่ละบิลซื้อไม่เท่ากันก็ไม่เป็นไร — ระบบจะหาร “ยอดเงิน ÷ จำนวนบิล” เป็นยอดเฉลี่ยต่อบิล เพื่อดูว่าขายได้มากขึ้นเพราะลูกค้ามากขึ้น หรือเพราะลูกค้าซื้อต่อบิลมากขึ้น'
+                  )}
+                </p>
+              </>
             )}
             <Label text={kind === 'expense' ? 'จ่ายด้วย' : 'รับชำระด้วย'}>
               <select className="field" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | '')}>

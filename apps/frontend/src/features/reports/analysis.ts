@@ -109,7 +109,7 @@ export function analyze(input: {
   kpis.push({
     label: 'ยอดเฉลี่ยต่อบิล',
     value: ticket === null ? '—' : formatMoney(Math.round(ticket)),
-    hint: ticket === null ? 'กรอก “จำนวนบิล” ตอนบันทึกยอดขาย' : `${customers.toLocaleString('th-TH')} บิล`,
+    hint: ticket === null ? 'กรอก “ยอดนี้มาจากกี่บิล” ตอนบันทึกยอดขาย' : `${customers.toLocaleString('th-TH')} บิล`,
   })
 
   if (income === 0 && totalCost === 0) return { kpis, insights, channels, suppliers }
