@@ -19,6 +19,20 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pos_lite
+          POSTGRES_PASSWORD: pos_lite
+          POSTGRES_DB: pos_lite
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pos_lite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
       DATABASE_URL_PARAM: /pos-lite/database-url
@@ -39,6 +53,14 @@ jobs:
           npm run lint -w apps/frontend
           npm run typecheck -w apps/backend
           npm run build:lambda -w apps/backend
+
+      # Nothing is deployed unless every test passes.
+      - name: Tests
+        run: npm test
+        env:
+          # A throwaway database in the job's own Postgres container, never production.
+          TEST_DATABASE_URL: postgres://pos_lite@localhost:5432/pos_lite_test
+          PGPASSWORD: pos_lite
 
       - name: AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
