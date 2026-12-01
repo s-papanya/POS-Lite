@@ -50,6 +50,7 @@ function translateError(status: number, message?: string): string {
   if (status === 429) return 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอสักครู่'
   if (status === 403) return 'เฉพาะผู้ดูแลเท่านั้น'
   if (status === 404) return 'ไม่พบข้อมูล'
+  if (message === 'Ingredient is used in a recipe') return 'วัตถุดิบนี้ใช้อยู่ในสูตร ลบไม่ได้'
   if (status === 409) return 'มีข้อมูลนี้อยู่แล้ว'
   if (message === 'Current password is incorrect') return 'รหัสผ่านเดิมไม่ถูกต้อง'
   if (message === 'You cannot remove your own admin access') return 'ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้'

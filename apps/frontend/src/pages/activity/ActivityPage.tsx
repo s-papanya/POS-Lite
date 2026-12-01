@@ -21,6 +21,8 @@ const entityLabel: Record<AuditEntity, string> = {
   store: 'ร้าน',
   category: 'หมวด',
   user: 'ผู้ใช้',
+  ingredient: 'วัตถุดิบ',
+  recipe: 'สูตร',
 }
 
 // Fields shown in the change details, in this order. Ids and internal fields are left out.
@@ -48,6 +50,11 @@ const fieldLabel: Record<string, string> = {
   startDate: 'เริ่ม',
   endDate: 'สิ้นสุด',
   isActive: 'ใช้งาน',
+  packSize: 'ขนาดที่ซื้อ',
+  packPrice: 'ราคาที่ซื้อ',
+  yieldQty: 'ทำได้ต่อครั้ง',
+  yieldUnit: 'หน่วยที่ทำได้',
+  sellingPrice: 'ราคาขาย',
 }
 
 const valueLabels: Record<string, Record<string, string>> = {
@@ -61,7 +68,7 @@ function show(field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'ใช่' : 'ไม่'
   if (valueLabels[field]) return valueLabels[field][String(value)] ?? String(value)
-  if (field === 'amount' || field === 'unitPrice') return `${formatMoney(String(value))} บาท`
+  if (field === 'amount' || field === 'unitPrice' || field === 'packPrice' || field === 'sellingPrice') return `${formatMoney(String(value))} บาท`
   return String(value)
 }
 
