@@ -19,7 +19,7 @@ On the Record page a user types (or dictates) one Thai message listing several p
 
 Preconditions: baseline stack; admin logged in; header store `ร้านทดสอบ A`.
 
-- **Run the proven journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/quick-entry.cjs` → `RESULT: PASS`. It covers `qe-preview`, `qe-save`, `qe-today`.
+- **Run the journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/quick-entry.cjs` → `RESULT: PASS`. It covers `qe-preview`, `qe-save`, `qe-today`.
 - **Open.** `nav('บันทึก')`, then `page.getByRole('button', { name: 'พิมพ์ข้อความ' }).click()`.
 - **Type.** `page.getByLabel('พิมพ์สิ่งที่ซื้อหรือขายวันนี้').fill('ขายได้ 3000 บาท แก๊ส 400 บาท ผักชี 50 บาท')`.
 - **Preview.** Wait for `✓ ยอดขาย`, `✓ ค่าแก๊ส`, `⏳ รอผู้ดูแลตรวจ · ไม่รู้หมวด`, and `รายจ่ายที่จะบันทึกทันที 400 บาท · รอตรวจ 1 รายการ`. Screenshot.

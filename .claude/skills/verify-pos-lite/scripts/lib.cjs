@@ -71,7 +71,11 @@ async function run(name, fn) {
   };
   let failed = null;
   try {
-    await fn({ page, step, shot, sql, dir, login: (r) => login(page, r), selectStore: (s) => selectStore(page, s), nav: (t) => nav(page, t) });
+    await fn({
+      page, step, shot, sql, dir,
+      login: (r) => login(page, r), selectStore: (s) => selectStore(page, s), nav: (t) => nav(page, t),
+      quickEntry: (m, r) => quickEntry(page, m, r), addStore: (n) => addStore(page, n), apiGet: (p) => apiGet(page, p),
+    });
   } catch (err) {
     failed = err;
     step(`FAIL: ${err.stack || err}`);
@@ -84,9 +88,51 @@ async function run(name, fn) {
   process.exitCode = failed ? 1 : 0;
 }
 
+/** Random lowercase Latin suffix. Digits would be parsed as prices by quick entry, so letters only. */
+function tag(n = 5) {
+  return Array.from({ length: n }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('');
+}
+
+/** Money as the app displays it (th-TH, up to 2 decimals): "3000.00" -> "3,000". */
+function fmt(amount) {
+  return new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 }).format(Number(amount));
+}
+
+/** Max id of a table, for baseline-delta assertions. */
+function maxId(table) {
+  return Number(sql(`SELECT coalesce(max(id),0) FROM ${table}`)[0][0]);
+}
+
+/** Record page → พิมพ์ข้อความ → type → wait for the save confirmation text. */
+async function quickEntry(page, message, expectResult) {
+  await nav(page, 'บันทึก');
+  await page.getByRole('button', { name: 'พิมพ์ข้อความ' }).click();
+  await page.getByLabel('พิมพ์สิ่งที่ซื้อหรือขายวันนี้').fill(message);
+  // Wait for the debounced preview of the last item before saving.
+  await page.locator('li', { hasText: /✓|⏳/ }).first().waitFor();
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await page.getByText(expectResult).waitFor();
+}
+
+/** Settings → ร้านค้า → add a store through the UI; returns its id. */
+async function addStore(page, name) {
+  await nav(page, 'ตั้งค่า');
+  await page.getByPlaceholder('ชื่อร้านใหม่').fill(name);
+  await page.getByRole('button', { name: 'เพิ่มร้าน' }).click();
+  await page.locator('li', { hasText: name }).getByRole('button', { name: 'แก้ชื่อ' }).waitFor();
+  return sql(`SELECT id FROM stores WHERE name = '${name.replace(/'/g, "''")}'`)[0][0];
+}
+
+/** GET an /api path with the page's own session cookie. */
+async function apiGet(page, pathAndQuery) {
+  const res = await page.request.get(BASE_URL + '/api' + pathAndQuery);
+  if (!res.ok()) throw new Error(`GET ${pathAndQuery} -> ${res.status()}`);
+  return res.json();
+}
+
 function expectEqual(actual, expected, what) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected);
   if (a !== e) throw new Error(`${what}: expected ${e}, got ${a}`);
 }
 
-module.exports = { run, sql, login, selectStore, nav, todayBangkok, expectEqual, BASE_URL, USERS, STORES, PASSWORD };
+module.exports = { run, sql, login, selectStore, nav, todayBangkok, expectEqual, tag, fmt, maxId, BASE_URL, USERS, STORES, PASSWORD };

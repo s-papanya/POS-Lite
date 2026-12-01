@@ -17,10 +17,12 @@ A monthly view for the selected store or all stores: summary cards (กำไร
 
 ## Driving it with Playwright (lib.cjs)
 
-Preconditions: baseline stack with entries this month in both stores (create via quick-entry or the record form, one per store).
+Preconditions: baseline stack; admin logged in. The journey makes a fresh store with income 2000 and ค่าแก๊ส 300 today.
+
+- **Run the journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/reports.cjs` → `RESULT: PASS`. Single-store totals (profit 1,700) equal `/api/reports/daily`, ค่าแก๊ส in `ต้นทุนแยกตามหมวด` matches `/api/reports/by-category`, no store comparison for one store, `ทุกร้าน` shows the comparison with the new store, month stepper goes back a month, no page errors.
 
 - **Open.** `selectStore('ทุกร้าน')`; `nav('รายงาน')` → heading `รายงาน`.
-- **Totals.** Read `section[aria-label="กำไร"]` text; compare with `GET /api/reports/daily?from=<month start>&to=<month end>` `total.profit` (formatted with `th-TH`, max 2 decimals).
+- **Totals.** Read `section[aria-label^="กำไร"]` text (on Reports the label is `กำไรเดือนนี้ (ถึงวันนี้)`); compare with `GET /api/reports/daily?from=<month start>&to=<today>` (the page stops at today in the current month) `total.profit` (formatted with `th-TH`, max 2 decimals).
 - **Sections.** Headings `กำไรขาดทุนรายวัน`, `ต้นทุนแยกตามหมวด`, `เทียบแต่ละร้าน`, `วิเคราะห์ธุรกิจ` visible. Screenshot.
 - **Store filter.** `selectStore(v.STORES.a)` → `เทียบแต่ละร้าน` disappears and totals equal store A only.
 - **No errors.** `steps.log` contains no `PAGE ERROR`.

@@ -20,6 +20,8 @@ The form path for one entry: choose รายรับ or รายจ่าย 
 
 Preconditions: baseline stack; admin or member logged in; header store `ร้านทดสอบ A` (pre-fills the `ร้าน` select).
 
+- **Run the journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/record-entry.cjs` → `RESULT: PASS`. As the member: `re-validate` (3-decimal amount), `re-expense` (2 × 125.25 auto-fills 250.5, supplier, note), `re-history`, `re-edit` (→ 300, update audit with before/after), `re-delete`. Not covered: `re-income` via the form, the `กรุณาเลือกหมวด` error.
+
 - **Open form.** `nav('บันทึก')`; `getByRole('button', { name: 'กรอกทีละรายการ' }).click()`.
 - **Kind.** `getByRole('button', { name: 'รายจ่าย / ต้นทุน' }).click()`.
 - **Category.** `getByRole('button', { name: 'วัตถุดิบ' }).click()` → chip has `aria-pressed="true"`.

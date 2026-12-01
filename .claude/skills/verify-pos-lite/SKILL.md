@@ -11,7 +11,8 @@ All paths below are relative to the repo root. Helpers:
 
 - `.claude/skills/verify-pos-lite/scripts/verify.sh` — `up`, `doctor`, `down`, `env`
 - `.claude/skills/verify-pos-lite/scripts/lib.cjs` — Playwright harness (login, store selector, nav, screenshots, API log, read-only SQL)
-- `.claude/skills/verify-pos-lite/scripts/journeys/*.cjs` — runnable journeys; copy one to write a new journey
+- `.claude/skills/verify-pos-lite/scripts/journeys/*.cjs` — one runnable journey per feature in the map (quick-entry, record-entry, pending-review, fixed-costs, reports, auth-roles); copy one to write a new journey
+- `.claude/skills/verify-pos-lite/scripts/run-all.sh` — runs every journey (or the named ones) and prints a PASS/FAIL summary
 - `.claude/skills/verify-pos-lite/features/` — the feature map (what to prove and how). Read `features/README.md` before driving.
 
 ## Isolation guarantees (why it cannot touch real data)
@@ -46,19 +47,27 @@ Read-only. Checks: our Postgres cluster is up on 55432; `pos_lite_verify` is mig
 
 ## Drive
 
-Browser = Playwright (pre-installed; `require('playwright')` works from anywhere). Run a journey from the repo root:
+Browser = Playwright (pre-installed; `require('playwright')` works from anywhere). Run everything, or only the journeys for the feature you changed, from the repo root:
+
+```bash
+.claude/skills/verify-pos-lite/scripts/run-all.sh
+```
+
+```bash
+.claude/skills/verify-pos-lite/scripts/run-all.sh reports fixed-costs
+```
 
 ```bash
 node .claude/skills/verify-pos-lite/scripts/journeys/quick-entry.cjs
 ```
 
-It prints each step and ends with `RESULT: PASS|FAIL  evidence=<dir>`; exit code 1 on failure.
+Each journey prints its steps and ends with `RESULT: PASS|FAIL  evidence=<dir>` (exit 1 on failure). Journeys are independent and rerunnable on a non-empty DB: each creates its own preconditions through the UI (a fresh store with a random suffix where totals matter) and asserts only rows newer than its baseline. A full run takes about 20 s.
 
 New journey skeleton (save under `scripts/journeys/<name>.cjs`):
 
 ```js
 const v = require('../lib.cjs');
-v.run('<name>', async ({ page, step, shot, sql, login, selectStore, nav }) => {
+v.run('<name>', async ({ page, step, shot, sql, login, selectStore, nav, quickEntry, addStore, apiGet }) => {
   await login('admin');                 // or 'member'; fills ชื่อผู้ใช้ / รหัสผ่าน, clicks เข้าสู่ระบบ
   await selectStore(v.STORES.a);        // header <select aria-label="เลือกร้าน">; 'ทุกร้าน' = all stores
   await nav('บันทึก');                  // bottom nav: วันนี้ | ประวัติ | บันทึก | รายงาน | ตั้งค่า
@@ -68,6 +77,8 @@ v.run('<name>', async ({ page, step, shot, sql, login, selectStore, nav }) => {
 });
 ```
 
+Other helpers: `quickEntry(message, expectedResultText)` saves a พิมพ์ข้อความ message through the Record page; `addStore(name)` adds a store in Settings and returns its id; `apiGet('/reports/daily?…')` reads the API with the page's session; `v.tag()` random letters (never digits — quick entry reads digits as prices); `v.fmt('3000.00')` → `3,000` as the app shows money; `v.maxId(table)` for baselines; `v.todayBangkok()`.
+
 Browser context: 390×844 phone, `locale th-TH`, `timezoneId Asia/Bangkok` (the app's "today" is the browser's local date), service workers blocked. Stable handles in this app:
 
 - Form fields are `<label><span>TEXT</span><input/></label>` → `page.getByLabel('จำนวนเงิน (บาท)')`, `getByLabel('วันที่')`, `getByLabel('ร้าน')`, `getByLabel('หมายเหตุ (ไม่บังคับ)')`, `getByLabel('พิมพ์สิ่งที่ซื้อหรือขายวันนี้')`.
@@ -75,6 +86,9 @@ Browser context: 390×844 phone, `locale th-TH`, `timezoneId Asia/Bangkok` (the 
 - Submit is `getByRole('button', { name: 'บันทึก', exact: true })` (exact — the nav link is also named บันทึก).
 - Date steppers: `getByRole('button', { name: 'ก่อนหน้า' })` / `'ถัดไป'`; Today's hidden date input `getByLabel('เลือกวันที่')`.
 - Delete/close actions call `window.confirm` — register `page.once('dialog', d => d.accept())` before clicking.
+- Every `Card` is a `<section>`: scope to one with `page.locator('section', { hasText: '…' })` or `{ has: page.getByRole('heading', { name: '…' }) }`.
+- A `<select>`'s accessible name includes its selected option, so `getByLabel('ร้าน', { exact: true })` misses it; use `locator('label:has(> span:text-is("ร้าน")) select')`.
+- Text that is also a store name matches hidden `<option>`s in the header; scope with `getByRole('main')`.
 - Store rename uses `window.prompt` — `page.once('dialog', d => d.accept('ชื่อใหม่'))`.
 
 API-only probing (supporting evidence, not proof of UI behaviour):

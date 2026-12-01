@@ -20,6 +20,8 @@ Username/password login with a 30-day httpOnly session cookie; no sign-up. Admin
 
 Preconditions: baseline stack.
 
+- **Run the journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/auth-roles.cjs` → `RESULT: PASS`. Wrong password → `ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง`; admin creates a member (`+ เพิ่มผู้ใช้`, `ผู้ใช้ทั่วไป`, `สร้างบัญชี`); adds, renames and closes a fresh store; header choice survives reload; บันทึกกิจกรรม shows the store and `audit_logs` has create/update/update; `ออกจากระบบ`, then the new member logs in, sees no ผู้ใช้/ร้านค้า/ค่าใช้จ่ายประจำ or admin links, and `GET /api/users` → 403.
+
 - **Login.** `login('admin')` → nav link `วันนี้` visible. Wrong password: fill `รหัสผ่าน` with `wrong-pass`, click `เข้าสู่ระบบ` → error text, still on form.
 - **Member limits.** `login('member')`; `nav('ตั้งค่า')` → no `ผู้ใช้` card; `curl -b <member jar> $BASE_URL/api/users` → 403.
 - **Add store.** Admin: `nav('ตั้งค่า')`; `getByPlaceholder('ชื่อร้านใหม่').fill('ร้าน verify C')`; `getByRole('button', { name: 'เพิ่มร้าน' }).click()`; row appears; header select has the option; `stores` row + `audit_logs` create.
@@ -28,5 +30,6 @@ Preconditions: baseline stack.
 ## Gotchas
 
 - Failed logins are rate-limited in memory per process; many wrong attempts in one run can lock the verify user until `verify.sh down`/`up`.
+- บันทึกกิจกรรม follows the header store filter; switch to `ทุกร้าน` before looking for store/user events.
 - Closing `ร้านทดสอบ A`/`B` breaks other journeys' preconditions; create a fresh store for close/rename proofs.
 - `user:create` resets password and signs the user out everywhere; `verify.sh up` re-runs it, so existing browser sessions for verify users end after a re-`up`.
