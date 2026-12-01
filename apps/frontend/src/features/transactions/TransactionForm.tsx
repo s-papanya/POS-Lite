@@ -267,11 +267,10 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
                   <Label text="ช่องทางขาย">
                     <input className="field" list="channels" value={channel} onChange={(e) => setChannel(e.target.value)} maxLength={50} />
                   </Label>
-                  <Label text="ยอดนี้มาจากกี่บิล">
+                  <Label text="จำนวนบิล / ลูกค้า">
                     <input
                       className="field"
                       inputMode="numeric"
-                      placeholder="เช่น 35"
                       value={customerCount}
                       onChange={(e) => setCustomerCount(e.target.value)}
                     />
@@ -283,7 +282,7 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
                       เฉลี่ยลูกค้าจ่าย <span className="font-semibold text-income">{formatMoney(averageTicket)} บาท</span> ต่อบิล
                     </>
                   ) : (
-                    'แต่ละบิลซื้อไม่เท่ากันก็ไม่เป็นไร — ระบบจะหาร “ยอดเงิน ÷ จำนวนบิล” เป็นยอดเฉลี่ยต่อบิล เพื่อดูว่าขายได้มากขึ้นเพราะลูกค้ามากขึ้น หรือเพราะลูกค้าซื้อต่อบิลมากขึ้น'
+                    'ใช้คำนวณยอดเฉลี่ยต่อบิลในหน้ารายงาน'
                   )}
                 </p>
               </>
