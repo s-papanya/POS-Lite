@@ -146,12 +146,31 @@ Run from the repository root.
 
 To change the schema, add a new file such as `apps/backend/database/migrations/002_<name>.sql`. Never edit a migration that has already been applied.
 
-## Branches and releases
+## Environments and releases
 
-- **`develop`** collects finished work. Pull requests go here first. CI runs the tests, but **nothing is deployed**, so the live app stays as it is.
-- **`main`** is what is live. Pushing or merging to `main` runs the Deploy workflow (tests, migrations, Terraform), and the change goes live within minutes.
-- **To release**, open a pull request from `develop` to `main` and merge it once you are ready for users to see the changes.
+| Environment | Branch | Deploys when | Database | Who uses it |
+| --- | --- | --- | --- | --- |
+| **DEV** | `develop` | a pull request is merged into `develop` | its own Neon project with test data | you, to try new features |
+| **PROD** | `main` | `develop` is merged into `main` | the real data | the stores (Mom) |
+
+- Work goes into a feature branch, then a pull request into **`develop`**. CI runs the tests on the pull request. After merge, the Deploy workflow deploys to **DEV**, which has its own URL, database and AWS resources (`pos-lite-dev-*`). The live app does not change.
+- **To release**, open a pull request from `develop` to `main` and merge it once you are ready for users to see the changes. Deploy then updates **PROD**.
+- Both environments use the same workflow (`.github/workflows/deploy.yml`): tests, then migrations, then Terraform. GitHub shows each environment's deployments and URL under the repository's **Environments**.
 - If a fix is urgent, it can go straight to `main`. Afterwards, merge `main` back into `develop` so the two stay in step.
+
+### Setting up DEV (once)
+
+1. **Database.** In [Neon](https://neon.com), create a **new project** (e.g. `pos-lite-dev`, region Singapore) so DEV never touches real data. Copy its pooled connection string.
+2. **SSM.** In CloudShell:
+   ```sh
+   aws ssm put-parameter --name /pos-lite/dev/database-url --type SecureString --value '<DEV pooled URL>'
+   ```
+3. **Deploy role.** In CloudShell, pull the latest code and re-apply `infra/bootstrap` with the same command as before (see *One-time setup* below). The plan should show **1 to change**: the deploy role now also trusts the `dev` and `prod` environments and may manage `pos-lite-dev-*` resources.
+4. **First deploy.** Merge a pull request into `develop`, or run **Deploy** from the Actions tab on `develop`. The DEV URL appears in the run summary and under Environments.
+5. **Admin account for DEV:**
+   ```sh
+   DATABASE_URL='<DEV pooled URL>' npm run user:create -- --admin <username> <display name>
+   ```
 
 ## Tests
 

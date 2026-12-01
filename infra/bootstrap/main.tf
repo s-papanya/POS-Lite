@@ -59,9 +59,18 @@ variable "create_github_oidc_provider" {
 }
 
 variable "database_url_parameter" {
-  description = "Must match database_url_parameter of infra/terraform."
+  description = "PROD database URL parameter; must match database_url_parameter of infra/terraform."
   type        = string
   default     = "/pos-lite/database-url"
+}
+
+variable "github_environments" {
+  description = <<-EOT
+    GitHub Environments the deploy workflow runs in (dev, prod). A job that uses an environment
+    gets an OIDC subject like repo:<owner>/<repo>:environment:<name> instead of the branch.
+  EOT
+  type        = list(string)
+  default     = ["dev", "prod"]
 }
 
 provider "aws" {
@@ -174,13 +183,22 @@ locals {
   github_owner = split("/", var.github_repository)[0]
   github_repo  = split("/", var.github_repository)[1]
 
-  # Accept both subject formats: the classic name-based one and the newer ID-based one.
-  github_subjects = concat(
-    ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"],
+  # The repository as it appears in OIDC subjects: by name, and (when IDs are given) by ID too.
+  github_repo_refs = concat(
+    [var.github_repository],
     var.github_owner_id != null && var.github_repository_id != null ? [
-      "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
+      "${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}"
     ] : [],
   )
+
+  # Who may assume the deploy role: jobs on the main branch (e.g. the backup workflow) and jobs
+  # running in one of the deploy environments (dev, prod).
+  github_subjects = flatten([
+    for repo in local.github_repo_refs : concat(
+      ["repo:${repo}:ref:refs/heads/${var.github_branch}"],
+      [for env in var.github_environments : "repo:${repo}:environment:${env}"],
+    )
+  ])
 
   github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
 }
@@ -238,7 +256,11 @@ data "aws_iam_policy_document" "deploy" {
       "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
       "iam:ListInstanceProfilesForRole",
     ]
-    resources = ["arn:aws:iam::${local.account_id}:role/${local.prefix}-api"]
+    # PROD's role is <prefix>-api; other environments use <prefix>-<env>-api (e.g. pos-lite-dev-api).
+    resources = [
+      "arn:aws:iam::${local.account_id}:role/${local.prefix}-api",
+      "arn:aws:iam::${local.account_id}:role/${local.prefix}-*-api",
+    ]
   }
   statement {
     sid       = "Logs"
@@ -251,9 +273,12 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
   statement {
-    sid       = "WebBucket"
-    actions   = ["s3:*"]
-    resources = ["arn:aws:s3:::${local.prefix}-web-*", "arn:aws:s3:::${local.prefix}-web-*/*"]
+    sid     = "WebBucket"
+    actions = ["s3:*"]
+    resources = [
+      "arn:aws:s3:::${local.prefix}-web-*", "arn:aws:s3:::${local.prefix}-web-*/*",
+      "arn:aws:s3:::${local.prefix}-*-web-*", "arn:aws:s3:::${local.prefix}-*-web-*/*",
+    ]
   }
   # Write-only: CI can add backups but cannot read or delete existing ones.
   statement {
@@ -267,9 +292,13 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
   statement {
-    sid       = "ReadDatabaseUrlForMigrations"
-    actions   = ["ssm:GetParameter"]
-    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${trimprefix(var.database_url_parameter, "/")}"]
+    sid     = "ReadDatabaseUrlForMigrations"
+    actions = ["ssm:GetParameter"]
+    # PROD's parameter plus one per non-production environment, e.g. /pos-lite/dev/database-url.
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${trimprefix(var.database_url_parameter, "/")}",
+      "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${local.prefix}/*/database-url",
+    ]
   }
 }
 
