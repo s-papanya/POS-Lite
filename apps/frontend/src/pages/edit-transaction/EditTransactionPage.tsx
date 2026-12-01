@@ -1,12 +1,12 @@
 import { Link, useNavigate, useParams } from 'react-router'
-import { api } from '../services/api'
-import { useApi } from '../hooks/useApi'
-import type { Transaction } from '../types/api'
-import { Button, Card, ErrorText, Loading, PageTitle } from '../components/ui'
-import { useAuth } from '../features/auth/authContext'
-import { useCategories } from '../features/categories/useCategories'
-import { TransactionForm } from '../features/transactions/TransactionForm'
-import { formatDateTime } from '../utils/format'
+import { api } from '../../services/api'
+import { useApi } from '../../hooks/useApi'
+import type { Transaction } from '../../types/api'
+import { Button, Card, ErrorText, Loading, PageTitle } from '../../components/ui'
+import { useAuth } from '../../features/auth/authContext'
+import { useCategories } from '../../features/categories/useCategories'
+import { TransactionForm } from '../../features/transactions/TransactionForm'
+import { formatDateTime } from '../../utils/format'
 
 export function EditTransactionPage() {
   const { id } = useParams()
