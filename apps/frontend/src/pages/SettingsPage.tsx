@@ -13,6 +13,15 @@ function AdminSettings() {
   const { categories, error, reload } = useCategories()
   return (
     <>
+      <Link to="/pending" className="block">
+        <Card className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block font-semibold">รายการรอตรวจ</span>
+            <span className="block text-xs text-stone-500">รายการจากข้อความที่ระบบยังไม่รู้หมวด และคำที่จำไว้</span>
+          </span>
+          <span className="text-brand">→</span>
+        </Card>
+      </Link>
       <Link to="/activity" className="block">
         <Card className="flex items-center justify-between gap-3">
           <span>

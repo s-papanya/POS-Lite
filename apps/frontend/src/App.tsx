@@ -5,6 +5,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { ActivityPage } from './pages/ActivityPage'
 import { EditTransactionPage } from './pages/EditTransactionPage'
 import { HistoryPage } from './pages/HistoryPage'
+import { PendingPage } from './pages/PendingPage'
 import { RecordPage } from './pages/RecordPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -24,6 +25,7 @@ function App() {
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="activity" element={<ActivityPage />} />
+              <Route path="pending" element={<PendingPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

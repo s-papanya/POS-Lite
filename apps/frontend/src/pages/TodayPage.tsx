@@ -25,6 +25,10 @@ export function TodayPage() {
     return { report, transactions: list.transactions }
   })
 
+  const { data: pending } = useApi(isAdmin ? 'quick-pending-count' : null, () =>
+    api.get<{ count: number }>('/quick-entries/pending/count'),
+  )
+
   if (activeStores.length === 0) {
     return (
       <Card className="space-y-2 text-center">
@@ -64,6 +68,15 @@ export function TodayPage() {
         </label>
       </Stepper>
 
+      {pending && pending.count > 0 && (
+        <Link
+          to="/pending"
+          className="flex items-center justify-between rounded-2xl bg-amber-50 px-4 py-3 text-amber-900 shadow-sm"
+        >
+          <span>⏳ มี {pending.count} รายการรอตรวจ</span>
+          <span className="font-medium">ตรวจ →</span>
+        </Link>
+      )}
       <ErrorText message={error} />
       {loading && !data && <Loading />}
       {data && (
