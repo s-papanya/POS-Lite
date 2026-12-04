@@ -37,4 +37,6 @@ Every feature has a runnable journey `scripts/journeys/<file>.cjs` with the same
 - [Fixed costs (ค่าใช้จ่ายประจำ)](./fixed-costs.md) — recurring costs that change each day's profit.
 - [Reports (รายงาน)](./reports.md) — monthly totals, daily profit, cost by category, store comparison, analysis.
 - [Recipe costing (สูตรและต้นทุนขนม)](./recipe-costing.md) — ingredient prices, recipes, cost per piece, recalculation on price change.
+- [History search and filters](./history-search.md) — search box, ตัวกรอง, result totals, filters kept after back.
+- [LINE notifications](./line-notifications.md) — admin LINE settings page (connected state seeded; real LINE not reachable).
 - [Login and roles](./auth-roles.md) — login, users, store management, activity log, member limits.
