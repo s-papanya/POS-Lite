@@ -27,7 +27,7 @@ export function LinePage() {
           {current.connected && (
             <>
               <RecipientsCard status={current} onChange={reload} />
-              <NotificationSettingsCard key={JSON.stringify([current.notifyPending, current.dailySummary, current.summaryHour, current.summaryDay])} status={current} onChange={setStatus} />
+              <NotificationSettingsCard status={current} onChange={setStatus} />
               <TestCard status={current} />
             </>
           )}

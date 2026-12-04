@@ -189,6 +189,7 @@ const typeLabel: Record<LineRecipient['type'], string> = { user: 'คน', group
 
 function RecipientRow({ recipient, onChange }: { recipient: LineRecipient; onChange: () => void }) {
   const { busy, error, run } = useAction()
+  const [enabled, setEnabled] = useState(recipient.isEnabled)
   const name = recipient.name ?? '(ไม่มีชื่อ)'
   return (
     <li className="space-y-1 py-2.5">
@@ -217,11 +218,14 @@ function RecipientRow({ recipient, onChange }: { recipient: LineRecipient; onCha
           <input
             type="checkbox"
             className="size-5 accent-brand"
-            checked={recipient.isEnabled}
+            checked={enabled}
             disabled={busy || !recipient.isConnected}
             onChange={(e) => {
               const isEnabled = e.target.checked
-              void run(() => api.patch(`/line/recipients/${recipient.id}`, { isEnabled })).then((ok) => ok && onChange())
+              setEnabled(isEnabled) // show it at once; undone below if saving fails
+              void run(() => api.patch(`/line/recipients/${recipient.id}`, { isEnabled })).then((ok) =>
+                ok ? onChange() : setEnabled(!isEnabled),
+              )
             }}
           />
           รับแจ้งเตือน
