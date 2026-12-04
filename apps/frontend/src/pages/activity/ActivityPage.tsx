@@ -23,6 +23,7 @@ const entityLabel: Record<AuditEntity, string> = {
   user: 'ผู้ใช้',
   ingredient: 'วัตถุดิบ',
   recipe: 'สูตร',
+  line: 'แจ้งเตือน LINE',
 }
 
 // Fields shown in the change details, in this order. Ids and internal fields are left out.

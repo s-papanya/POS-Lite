@@ -6,8 +6,10 @@ import { categoriesRoutes } from "./categories.routes";
 import { fixedCostsRoutes } from "./fixedCosts.routes";
 import { quickEntriesRoutes } from "./quickEntries.routes";
 import { ingredientsRoutes, recipesRoutes } from "./recipes.routes";
+import { lineRoutes, lineWebhookRoutes } from "./line.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
+import { storeClosuresRoutes } from "./storeClosures.routes";
 import { transactionsRoutes } from "./transactions.routes";
 import { usersRoutes } from "./users.routes";
 
@@ -21,10 +23,12 @@ apiRoutes.get("/health", (_req, res) => {
 });
 
 apiRoutes.use("/auth", authRoutes);
+apiRoutes.use("/line/webhook", lineWebhookRoutes); // called by LINE, checked by signature
 
 // Everything below requires a logged-in user.
 apiRoutes.use(requireAuth);
 apiRoutes.use("/stores", storesRoutes);
+apiRoutes.use("/store-closures", storeClosuresRoutes);
 apiRoutes.use("/categories", categoriesRoutes);
 apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
@@ -34,3 +38,4 @@ apiRoutes.use("/recipes", recipesRoutes);
 apiRoutes.use("/quick-entries", quickEntriesRoutes); // approving is admin only
 apiRoutes.use("/users", usersRoutes); // admin only
 apiRoutes.use("/audit-logs", auditRoutes); // admin only
+apiRoutes.use("/line", lineRoutes); // admin only

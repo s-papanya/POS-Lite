@@ -7,6 +7,7 @@ import { categoryMatcher, keywordKey, parseQuickEntry, type ParseContext } from 
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
 import * as transactionsService from "./transactions.service";
+import * as lineService from "./line.service";
 import type { AuthUser } from "./auth.service";
 import { HttpError, notFound } from "../helpers/httpError";
 import { toSatang } from "../helpers/money";
@@ -104,6 +105,10 @@ export async function create(input: { message: string; storeId: number; date: st
     }
   }
   const saved = await quickEntriesRepository.listByEntry(entryId);
+  const pendingItems = saved.filter((i) => i.status === "pending");
+  if (pendingItems.length) {
+    await lineService.notifyPending({ actor, storeName: store.name, date: input.date, items: pendingItems });
+  }
   return {
     items: saved,
     recorded: saved.filter((i) => i.status === "recorded").length,

@@ -8,14 +8,15 @@ One file per feature in [docs/features/](docs/features/) (behaviour and its API 
 means adding a file there and one line here.
 
 - [Login and roles](docs/features/login-and-roles.md): admin and member accounts, 30-day sessions.
-- [Stores](docs/features/stores.md): several stores, a header selector for one store or all stores.
+- [Stores](docs/features/stores.md): several stores, a header selector for one store or all stores, opening days and days off.
 - [Recording entries](docs/features/recording.md): income and expenses with optional details; edit and delete.
 - [Type a message (พิมพ์ข้อความ)](docs/features/quick-entry.md): one Thai message becomes several entries; unknown items wait for review.
 - [Fixed costs](docs/features/fixed-costs.md): per day, per month, or % of sales, carried by each day automatically.
-- [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries.
+- [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries, with search and filters.
 - [Reports and business analysis](docs/features/reports.md): monthly totals, charts, KPIs and advice.
 - [Activity log](docs/features/activity-log.md): who created, changed or deleted what, and when.
 - [Recipe costing](docs/features/recipe-costing.md): ingredient prices and recipes give the planned cost per piece.
+- [LINE notifications](docs/features/line-notifications.md): a reminder to record on opening days, items waiting for review, and a daily profit summary in LINE.
 - [Categories and subcategories](docs/features/categories.md): default categories, extendable, one level of subcategories.
 - [Mobile app (PWA)](docs/pwa.md): install on a phone's home screen.
 
