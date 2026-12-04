@@ -1,6 +1,7 @@
 # Deploys to AWS (Lambda + CloudFront + S3) on every push to main.
 # One-time setup is described in docs/deploy-aws.md. Repository variables used:
 #   AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET, AWS_REGION (outputs of infra/bootstrap)
+#   SCHEDULED_TASKS_ENABLED (optional, "true" turns on the hourly timer for the daily LINE summary)
 name: Deploy
 
 on:
@@ -87,5 +88,6 @@ jobs:
             -backend-config="region=${AWS_REGION}"
           terraform apply -input=false -auto-approve \
             -var="aws_region=${AWS_REGION}" \
-            -var="database_url_parameter=${DATABASE_URL_PARAM}"
+            -var="database_url_parameter=${DATABASE_URL_PARAM}" \
+            -var="scheduled_tasks_enabled=${{ vars.SCHEDULED_TASKS_ENABLED == 'true' }}"
           echo "### Deployed: $(terraform output -raw site_url)" >> "$GITHUB_STEP_SUMMARY"

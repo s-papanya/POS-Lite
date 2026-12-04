@@ -6,6 +6,7 @@ import { categoriesRoutes } from "./categories.routes";
 import { fixedCostsRoutes } from "./fixedCosts.routes";
 import { quickEntriesRoutes } from "./quickEntries.routes";
 import { ingredientsRoutes, recipesRoutes } from "./recipes.routes";
+import { lineRoutes, lineWebhookRoutes } from "./line.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
 import { transactionsRoutes } from "./transactions.routes";
@@ -21,6 +22,7 @@ apiRoutes.get("/health", (_req, res) => {
 });
 
 apiRoutes.use("/auth", authRoutes);
+apiRoutes.use("/line/webhook", lineWebhookRoutes); // called by LINE, checked by signature
 
 // Everything below requires a logged-in user.
 apiRoutes.use(requireAuth);
@@ -34,3 +36,4 @@ apiRoutes.use("/recipes", recipesRoutes);
 apiRoutes.use("/quick-entries", quickEntriesRoutes); // approving is admin only
 apiRoutes.use("/users", usersRoutes); // admin only
 apiRoutes.use("/audit-logs", auditRoutes); // admin only
+apiRoutes.use("/line", lineRoutes); // admin only

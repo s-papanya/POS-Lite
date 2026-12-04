@@ -29,3 +29,12 @@ variable "lambda_memory_mb" {
   type        = number
   default     = 512
 }
+
+variable "scheduled_tasks_enabled" {
+  description = <<-EOT
+    Call the API every hour for timed work (the daily LINE summary) through EventBridge Scheduler.
+    Needs the scheduler permissions of infra/bootstrap, so re-apply it before turning this on.
+  EOT
+  type        = bool
+  default     = false
+}
