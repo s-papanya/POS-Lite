@@ -1,5 +1,5 @@
 import * as transactionsRepository from "../repositories/transactions.repository";
-import type { Transaction, TransactionInput } from "../repositories/transactions.repository";
+import type { Transaction, TransactionFilter, TransactionInput } from "../repositories/transactions.repository";
 import type { TransactionBody } from "../schemas/transactions.schema";
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
@@ -7,8 +7,7 @@ import * as auditService from "./audit.service";
 import type { AuthUser } from "./auth.service";
 import { notFound } from "../helpers/httpError";
 
-export const list = (filter: { storeId?: number; from: string; to: string }) =>
-  transactionsRepository.list(filter);
+export const list = (filter: TransactionFilter) => transactionsRepository.list(filter);
 
 export const suggestions = () => transactionsRepository.suggestions();
 

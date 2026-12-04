@@ -50,16 +50,50 @@ const SELECT = `
     LEFT JOIN users cu ON cu.id = t.created_by
     LEFT JOIN users uu ON uu.id = t.updated_by`;
 
-export async function list(filter: {
+export interface TransactionFilter {
   storeId?: number;
   from: string;
   to: string;
-}): Promise<Transaction[]> {
+  /** Search words; each must appear in one of the text fields (or equal the amount). */
+  q?: string;
+  kind?: Kind;
+  /** A main category also matches its subcategories. */
+  categoryId?: number;
+  paymentMethod?: string;
+}
+
+/** Everything a search word can match, joined into one string per entry. */
+const SEARCH_TEXT = `concat_ws(' ', t.note, c.name, p.name, t.supplier, t.channel, t.unit, s.name, cu.display_name)`;
+
+/** Escapes LIKE wildcards (\ % _) so the user's text is matched literally. */
+const likePattern = (word: string) => `%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+const MONEY_WORD = /^\d{1,10}(\.\d{1,2})?$/;
+
+export async function list(filter: TransactionFilter): Promise<Transaction[]> {
+  const params: unknown[] = [filter.from, filter.to];
+  const param = (value: unknown) => `$${params.push(value)}`;
+  const where = ["t.date BETWEEN $1 AND $2"];
+
+  if (filter.storeId) where.push(`t.store_id = ${param(filter.storeId)}`);
+  if (filter.kind) where.push(`t.kind = ${param(filter.kind)}`);
+  if (filter.paymentMethod) where.push(`t.payment_method = ${param(filter.paymentMethod)}`);
+  if (filter.categoryId) {
+    const id = param(filter.categoryId);
+    where.push(`(t.category_id = ${id} OR c.parent_id = ${id})`);
+  }
+  // At most 5 words, each matching somewhere. A number ("1,500" or "1500") also matches the amount.
+  for (const word of (filter.q ?? "").split(/\s+/).filter(Boolean).slice(0, 5)) {
+    const text = `${SEARCH_TEXT} ILIKE ${param(likePattern(word))}`;
+    const amount = word.replace(/,/g, "");
+    where.push(MONEY_WORD.test(amount) ? `(${text} OR t.amount = ${param(amount)})` : text);
+  }
+
   const { rows } = await pool.query<Transaction>(
     `${SELECT}
-      WHERE t.date BETWEEN $1 AND $2 AND ($3::int IS NULL OR t.store_id = $3)
+      WHERE ${where.join(" AND ")}
       ORDER BY t.date DESC, t.id DESC`,
-    [filter.from, filter.to, filter.storeId ?? null],
+    params,
   );
   return rows;
 }

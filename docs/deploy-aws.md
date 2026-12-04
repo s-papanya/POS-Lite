@@ -45,3 +45,21 @@ aws s3 ls s3://<BACKUP_BUCKET>/weekly/
 aws s3 cp s3://<BACKUP_BUCKET>/weekly/pos-lite-YYYY-MM-DD.dump .
 docker run --rm -v "$PWD:/in" postgres:18 pg_restore --clean --if-exists --no-owner --no-acl -d '<connection string>' /in/pos-lite-YYYY-MM-DD.dump
 ```
+
+## LINE daily summary timer
+
+The daily LINE summary ([features/line-notifications.md](features/line-notifications.md)) needs something to
+wake the app every hour, because nothing runs on AWS between requests. EventBridge Scheduler does this: it
+invokes the Lambda directly every hour (`infra/terraform/schedule.tf`, free at this volume). It is off until
+you turn it on, once:
+
+1. Re-apply `infra/bootstrap` with the same command as in the one-time setup. This lets the deploy role
+   create the schedule and its `pos-lite-scheduler` role.
+2. Add the repository variable `SCHEDULED_TASKS_ENABLED` with the value `true` (Settings → Secrets and
+   variables → Actions → Variables).
+3. Run the **Deploy** workflow (or merge to `main`).
+
+Within the hour, Settings → แจ้งเตือน LINE stops showing "ยังไม่พบตัวตั้งเวลาของระบบ". Notifications about
+items waiting for review do not need the timer. Also make sure the deploy that adds LINE has run: it lets
+CloudFront forward the `X-Line-Signature` header, without which LINE's webhook calls are refused.
+

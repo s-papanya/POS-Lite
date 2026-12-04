@@ -21,14 +21,20 @@ export const optionalText = z
 
 export const MAX_RANGE_DAYS = 400;
 
-export const dateRangeQuery = z
-  .object({
-    storeId: z.coerce.number().int().positive().optional(),
-    from: isoDate,
-    to: isoDate,
-  })
-  .refine((q) => q.from <= q.to, { message: "`from` must be on or before `to`" })
-  .refine(
-    (q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < MAX_RANGE_DAYS,
-    { message: `Date range must be shorter than ${MAX_RANGE_DAYS} days` },
-  );
+/** `from`/`to` (and optional `storeId`) query fields; add the range checks with `checkDateRange`. */
+export const dateRangeFields = {
+  storeId: z.coerce.number().int().positive().optional(),
+  from: isoDate,
+  to: isoDate,
+};
+
+/** `from` must not be after `to`, and the range must be shorter than MAX_RANGE_DAYS. */
+export const checkDateRange = <T extends z.ZodType<{ from: string; to: string }>>(schema: T) =>
+  schema
+    .refine((q) => q.from <= q.to, { message: "`from` must be on or before `to`" })
+    .refine(
+      (q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < MAX_RANGE_DAYS,
+      { message: `Date range must be shorter than ${MAX_RANGE_DAYS} days` },
+    );
+
+export const dateRangeQuery = checkDateRange(z.object(dateRangeFields));
