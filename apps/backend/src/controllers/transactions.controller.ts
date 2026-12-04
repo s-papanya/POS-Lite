@@ -1,11 +1,11 @@
 import type { RequestHandler } from "express";
-import { dateRangeQuery, idParam } from "../schemas/common.schema";
-import { transactionBody } from "../schemas/transactions.schema";
+import { idParam } from "../schemas/common.schema";
+import { transactionBody, transactionListQuery } from "../schemas/transactions.schema";
 import * as transactionsService from "../services/transactions.service";
 import { currentUser } from "../middlewares/auth";
 
 export const list: RequestHandler = async (req, res) => {
-  const filter = dateRangeQuery.parse(req.query);
+  const filter = transactionListQuery.parse(req.query);
   res.json({ transactions: await transactionsService.list(filter) });
 };
 

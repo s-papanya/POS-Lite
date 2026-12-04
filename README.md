@@ -12,7 +12,7 @@ means adding a file there and one line here.
 - [Recording entries](docs/features/recording.md): income and expenses with optional details; edit and delete.
 - [Type a message (พิมพ์ข้อความ)](docs/features/quick-entry.md): one Thai message becomes several entries; unknown items wait for review.
 - [Fixed costs](docs/features/fixed-costs.md): per day, per month, or % of sales, carried by each day automatically.
-- [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries.
+- [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries, with search and filters.
 - [Reports and business analysis](docs/features/reports.md): monthly totals, charts, KPIs and advice.
 - [Activity log](docs/features/activity-log.md): who created, changed or deleted what, and when.
 - [Recipe costing](docs/features/recipe-costing.md): ingredient prices and recipes give the planned cost per piece.
