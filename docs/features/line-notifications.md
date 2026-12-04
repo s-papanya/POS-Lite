@@ -10,7 +10,8 @@ Admin only (Settings → แจ้งเตือน LINE). Sends notifications 
 - **เตือนให้บันทึก** (off by default): once a day at the chosen hour (e.g. 20:00), lists each store that
   opens that weekday but has **no sales recorded yet** for the day: "ยังไม่มีรายการเลย", or "มีรายจ่ายแล้ว
   แต่ยังไม่มียอดขาย" when only purchases were entered. Nothing is sent when every open store has sales, and
-  stores are skipped on their days off (Settings → ร้านค้า → วันเปิด, see [Stores](stores.md)).
+  stores are skipped on their days off: weekly opening days, a day closed with "ปิดร้านวันนี้" on the
+  Today page, or a planned holiday (see [Stores](stores.md)). The message says how to mark today closed.
 - **สรุปยอดประจำวัน** (off by default): once a day at the chosen hour (Thailand time), the income, total
   cost and profit or loss of every store, the total of all stores, a warning for stores with nothing
   recorded (or "วันหยุด" on that store's day off), and how many items wait for review. It covers either the day it is sent ("วันนี้", e.g. at

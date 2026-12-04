@@ -4,6 +4,7 @@ import * as lineRepository from "../repositories/line.repository";
 import type { LineSettings, RecipientType } from "../repositories/line.repository";
 import * as quickEntriesRepository from "../repositories/quickEntries.repository";
 import * as storesRepository from "../repositories/stores.repository";
+import * as storeClosuresService from "./storeClosures.service";
 import type { ConnectBody, SettingsBody } from "../schemas/line.schema";
 import * as reportsService from "./reports.service";
 import * as auditService from "./audit.service";
@@ -310,12 +311,11 @@ const signedProfit = (profit: string) => {
 
 /** Profit or loss of each store for `date`, the total, and how many items wait for review. */
 export async function dailySummaryText(date: string, appUrl: string | null): Promise<string> {
-  const [{ stores }, pending, allStores] = await Promise.all([
+  const [{ stores }, pending, openIds] = await Promise.all([
     reportsService.byStore({ from: date, to: date }),
     quickEntriesRepository.countPending(),
-    storesRepository.list(true),
+    openStoreIds(date, true),
   ]);
-  const openOn = new Map(allStores.map((st) => [st.id, st.openWeekdays.includes(weekdayOf(date))]));
   const lines = [`📊 สรุปยอด ${formatDate(date)}`];
   if (stores.length === 0) lines.push("", "ยังไม่มีร้าน");
   let total = 0;
@@ -324,7 +324,7 @@ export async function dailySummaryText(date: string, appUrl: string | null): Pro
     lines.push("", `🏪 ${store.storeName}`);
     // Every entry has an amount above zero, so zero income and expense means nothing was recorded.
     if (toSatang(store.income) === 0 && toSatang(store.expense) === 0) {
-      lines.push(openOn.get(store.storeId) === false ? "🌙 วันหยุด" : "⚠️ ยังไม่ได้บันทึกรายการ");
+      lines.push(openIds.has(store.storeId) ? "⚠️ ยังไม่ได้บันทึกรายการ" : "🌙 วันหยุด");
     }
     lines.push(`รายรับ ${baht(store.income)} · ต้นทุน ${baht(store.totalCost)}`, signedProfit(store.profit));
   }
@@ -364,13 +364,23 @@ export async function notifyPending(input: {
 }
 
 /**
- * "Forgot to record" reminder for `date`: open stores (by their opening weekdays) with no sales
+ * Stores open on `date`: the weekday is in their opening days and no closure (ปิดร้านวันนี้ or a
+ * planned holiday) covers it.
+ */
+async function openStoreIds(date: string, includeInactive = false): Promise<Set<number>> {
+  const [stores, closed] = await Promise.all([storesRepository.list(includeInactive), storeClosuresService.closedOn(date)]);
+  const weekday = weekdayOf(date);
+  return new Set(stores.filter((st) => st.openWeekdays.includes(weekday) && !closed.has(st.id)).map((st) => st.id));
+}
+
+/**
+ * "Forgot to record" reminder for `date`: open stores (see openStoreIds) with no sales
  * recorded yet. A store that only has expenses is listed too, since the day's sales are missing.
  * Null when every open store has sales, or no store opens that day.
  */
 export async function reminderText(date: string, appUrl: string | null): Promise<string | null> {
-  const weekday = weekdayOf(date);
-  const open = (await storesRepository.list(false)).filter((st) => st.openWeekdays.includes(weekday));
+  const openIds = await openStoreIds(date);
+  const open = (await storesRepository.list(false)).filter((st) => openIds.has(st.id));
   if (open.length === 0) return null;
   const { stores } = await reportsService.byStore({ from: date, to: date });
   const totals = new Map(stores.map((st) => [st.storeId, st]));
@@ -381,7 +391,8 @@ export async function reminderText(date: string, appUrl: string | null): Promise
   });
   if (missing.length === 0) return null;
   const lines = [`📝 อย่าลืมบันทึกของวันนี้ (${formatDate(date)})`, ...missing];
-  if (appUrl) lines.push("", `บันทึกได้ที่ ${appUrl}/record`);
+  if (appUrl) lines.push("", `บันทึกได้ที่ ${appUrl}/record`, `ถ้าวันนี้ร้านปิด กด "ปิดร้านวันนี้" ที่ ${appUrl}/`);
+  else lines.push("", 'ถ้าวันนี้ร้านปิด กด "ปิดร้านวันนี้" ในหน้าวันนี้ของแอป');
   return lines.join("\n");
 }
 

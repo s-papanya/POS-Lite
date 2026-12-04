@@ -9,6 +9,7 @@ import { ingredientsRoutes, recipesRoutes } from "./recipes.routes";
 import { lineRoutes, lineWebhookRoutes } from "./line.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
+import { storeClosuresRoutes } from "./storeClosures.routes";
 import { transactionsRoutes } from "./transactions.routes";
 import { usersRoutes } from "./users.routes";
 
@@ -27,6 +28,7 @@ apiRoutes.use("/line/webhook", lineWebhookRoutes); // called by LINE, checked by
 // Everything below requires a logged-in user.
 apiRoutes.use(requireAuth);
 apiRoutes.use("/stores", storesRoutes);
+apiRoutes.use("/store-closures", storeClosuresRoutes);
 apiRoutes.use("/categories", categoriesRoutes);
 apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
