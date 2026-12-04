@@ -3,6 +3,7 @@
 import * as lineRepository from "../repositories/line.repository";
 import type { LineSettings, RecipientType } from "../repositories/line.repository";
 import * as quickEntriesRepository from "../repositories/quickEntries.repository";
+import * as storesRepository from "../repositories/stores.repository";
 import type { ConnectBody, SettingsBody } from "../schemas/line.schema";
 import * as reportsService from "./reports.service";
 import * as auditService from "./audit.service";
@@ -31,6 +32,8 @@ const thaiDate = new Intl.DateTimeFormat("th-TH", { weekday: "short", day: "nume
 const thaiShortDate = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "UTC" });
 const formatDate = (iso: string) => thaiDate.format(new Date(`${iso}T00:00:00Z`));
 const formatShortDate = (iso: string) => thaiShortDate.format(new Date(`${iso}T00:00:00Z`));
+/** 0 = Sunday … 6 = Saturday, as stores.open_weekdays uses. */
+const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
 /** "1234.50" → "1,234.5" (sign dropped; callers say กำไร/ขาดทุน). */
 const baht = (amount: string) =>
@@ -53,6 +56,8 @@ export async function getStatus() {
     summaryHour: s.summaryHour,
     summaryDay: s.summaryDay,
     summarySentOn: s.summarySentOn,
+    reminder: s.reminder,
+    reminderHour: s.reminderHour,
     schedulerSeenAt: s.schedulerSeenAt,
     recipients,
   };
@@ -63,6 +68,8 @@ const settingsSnapshot = (s: LineSettings) => ({
   dailySummary: s.dailySummary,
   summaryHour: s.summaryHour,
   summaryDay: s.summaryDay,
+  reminder: s.reminder,
+  reminderHour: s.reminderHour,
 });
 
 export async function updateSettings(body: SettingsBody, actor: AuthUser) {
@@ -303,10 +310,12 @@ const signedProfit = (profit: string) => {
 
 /** Profit or loss of each store for `date`, the total, and how many items wait for review. */
 export async function dailySummaryText(date: string, appUrl: string | null): Promise<string> {
-  const [{ stores }, pending] = await Promise.all([
+  const [{ stores }, pending, allStores] = await Promise.all([
     reportsService.byStore({ from: date, to: date }),
     quickEntriesRepository.countPending(),
+    storesRepository.list(true),
   ]);
+  const openOn = new Map(allStores.map((st) => [st.id, st.openWeekdays.includes(weekdayOf(date))]));
   const lines = [`📊 สรุปยอด ${formatDate(date)}`];
   if (stores.length === 0) lines.push("", "ยังไม่มีร้าน");
   let total = 0;
@@ -314,7 +323,9 @@ export async function dailySummaryText(date: string, appUrl: string | null): Pro
     total += toSatang(store.profit);
     lines.push("", `🏪 ${store.storeName}`);
     // Every entry has an amount above zero, so zero income and expense means nothing was recorded.
-    if (toSatang(store.income) === 0 && toSatang(store.expense) === 0) lines.push("⚠️ ยังไม่ได้บันทึกรายการ");
+    if (toSatang(store.income) === 0 && toSatang(store.expense) === 0) {
+      lines.push(openOn.get(store.storeId) === false ? "🌙 วันหยุด" : "⚠️ ยังไม่ได้บันทึกรายการ");
+    }
     lines.push(`รายรับ ${baht(store.income)} · ต้นทุน ${baht(store.totalCost)}`, signedProfit(store.profit));
   }
   if (stores.length > 1) lines.push("", `รวม ${stores.length} ร้าน: ${signedProfit(fromSatang(total))}`);
@@ -352,20 +363,60 @@ export async function notifyPending(input: {
   }
 }
 
+/**
+ * "Forgot to record" reminder for `date`: open stores (by their opening weekdays) with no sales
+ * recorded yet. A store that only has expenses is listed too, since the day's sales are missing.
+ * Null when every open store has sales, or no store opens that day.
+ */
+export async function reminderText(date: string, appUrl: string | null): Promise<string | null> {
+  const weekday = weekdayOf(date);
+  const open = (await storesRepository.list(false)).filter((st) => st.openWeekdays.includes(weekday));
+  if (open.length === 0) return null;
+  const { stores } = await reportsService.byStore({ from: date, to: date });
+  const totals = new Map(stores.map((st) => [st.storeId, st]));
+  const missing = open.flatMap((st) => {
+    const t = totals.get(st.id);
+    if (t && toSatang(t.income) > 0) return [];
+    return [`• ${st.name}: ${t && toSatang(t.expense) > 0 ? "มีรายจ่ายแล้ว แต่ยังไม่มียอดขาย" : "ยังไม่มีรายการเลย"}`];
+  });
+  if (missing.length === 0) return null;
+  const lines = [`📝 อย่าลืมบันทึกของวันนี้ (${formatDate(date)})`, ...missing];
+  if (appUrl) lines.push("", `บันทึกได้ที่ ${appUrl}/record`);
+  return lines.join("\n");
+}
+
 // ---------- timer ----------
 
 /**
- * Runs from a timer (every few minutes on a server, hourly on AWS). Sends the daily summary once per
- * Thailand day, at or after the chosen hour. Safe to call any number of times.
+ * Runs from a timer (every few minutes on a server, hourly on AWS). Sends the reminder and the daily
+ * summary at most once per Thailand day each, at or after their hour. Safe to call any number of times.
  */
 export async function runScheduledTasks(now = new Date()) {
   await lineRepository.markSchedulerSeen();
   const s = await lineRepository.getSettings();
-  if (!isConnected(s) || !s.dailySummary) return { dailySummary: "off" as const };
-  const { date, hour } = thailandClock(now);
-  if (hour < s.summaryHour) return { dailySummary: "not-yet" as const };
-  if (!(await lineRepository.claimDailySummary(date))) return { dailySummary: "already-sent" as const };
+  const clock = thailandClock(now);
+  // The reminder goes first: at the same hour, "please record" reads better before the summary.
+  const reminder = await runReminder(s, clock);
+  const dailySummary = await runDailySummary(s, clock);
+  return { reminder, dailySummary };
+}
+
+type Clock = { date: string; hour: number };
+
+async function runReminder(s: LineSettings, { date, hour }: Clock) {
+  if (!isConnected(s) || !s.reminder) return { status: "off" as const };
+  if (hour < s.reminderHour) return { status: "not-yet" as const };
+  // Checked once a day: whatever was recorded by then decides, so it never nags twice.
+  if (!(await lineRepository.claimReminder(date))) return { status: "already-checked" as const };
+  const text = await reminderText(date, s.appUrl);
+  if (!text) return { status: "all-recorded" as const };
+  return { status: "sent" as const, ...(await sendToRecipients(s, text)) };
+}
+
+async function runDailySummary(s: LineSettings, { date, hour }: Clock) {
+  if (!isConnected(s) || !s.dailySummary) return { status: "off" as const };
+  if (hour < s.summaryHour) return { status: "not-yet" as const };
+  if (!(await lineRepository.claimDailySummary(date))) return { status: "already-sent" as const };
   const day = s.summaryDay === "yesterday" ? addDays(date, -1) : date;
-  const result = await sendToRecipients(s, await dailySummaryText(day, s.appUrl));
-  return { dailySummary: "sent" as const, ...result };
+  return { status: "sent" as const, ...(await sendToRecipients(s, await dailySummaryText(day, s.appUrl))) };
 }

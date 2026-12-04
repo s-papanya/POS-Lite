@@ -22,6 +22,9 @@ export const settingsBody = z.object({
   dailySummary: z.boolean(),
   summaryHour: z.number().int().min(0).max(23),
   summaryDay: z.enum(["today", "yesterday"]),
+  // Optional so older clients that do not know the reminder keep working.
+  reminder: z.boolean().optional(),
+  reminderHour: z.number().int().min(0).max(23).optional(),
   appUrl,
 });
 

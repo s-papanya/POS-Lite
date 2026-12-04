@@ -17,6 +17,16 @@ v.run('line-notifications', async ({ page, step, shot, sql, login, nav }) => {
 
   await login('admin');
   await nav('ตั้งค่า');
+
+  // Opening days: store A closes on Sundays (tap อา), then opens again at the end.
+  const [[storeA]] = sql(`SELECT id FROM stores WHERE name = '${v.STORES.a}'`);
+  const days = page.getByRole('group', { name: `วันเปิดร้าน ${v.STORES.a}` });
+  await days.getByRole('button', { name: 'อา เปิด' }).click();
+  await days.getByRole('button', { name: 'อา หยุด' }).waitFor();
+  v.expectEqual(sql(`SELECT open_weekdays FROM stores WHERE id = ${storeA}`), [['{1,2,3,4,5,6}']], 'Sunday off stored');
+  step('store A: Sunday switched off in Settings → ร้านค้า');
+  await shot('open-days');
+
   await page.getByRole('link', { name: /แจ้งเตือน LINE/ }).click();
   await page.getByRole('heading', { name: 'แจ้งเตือน LINE' }).waitFor();
   const webhookUrl = await page.getByLabel('Webhook URL').inputValue();
@@ -64,20 +74,22 @@ v.run('line-notifications', async ({ page, step, shot, sql, login, nav }) => {
   );
   step('chat switched on; the group that left is disabled');
 
-  // Daily summary at 07:00 about yesterday.
+  // Reminder at 20:00, daily summary at 07:00 about yesterday.
   const settings = page.locator('section', { has: page.getByRole('heading', { name: 'แจ้งเตือนอะไรบ้าง' }) });
+  await settings.getByRole('checkbox', { name: /เตือนให้บันทึก/ }).check();
+  await settings.getByLabel('เตือนเวลา (เวลาไทย)').selectOption('20');
   await settings.getByRole('checkbox', { name: /สรุปยอดประจำวัน/ }).check();
   await settings.getByLabel('ส่งเวลา (เวลาไทย)').selectOption('7');
   await settings.getByRole('button', { name: 'เมื่อวาน (ส่งตอนเช้า)' }).click();
   await settings.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await settings.getByText('บันทึกแล้ว ✓').waitFor();
   v.expectEqual(
-    sql(`SELECT notify_pending, daily_summary, summary_hour, summary_day FROM line_settings`),
-    [['t', 't', '7', 'yesterday']],
+    sql(`SELECT notify_pending, daily_summary, summary_hour, summary_day, reminder, reminder_hour FROM line_settings`),
+    [['t', 't', '7', 'yesterday', 't', '20']],
     'settings stored',
   );
   await settings.getByText(/ยังไม่พบตัวตั้งเวลาของระบบ/).waitFor();
-  step('daily summary 07:00 / yesterday saved; warning shown while no timer has run yet');
+  step('reminder 20:00 and daily summary 07:00 / yesterday saved; warning shown while no timer has run yet');
   await shot('settings-saved');
 
   const audit = sql(`SELECT action, summary FROM audit_logs WHERE id > ${baseAudit} AND entity = 'line' ORDER BY id`);
@@ -92,6 +104,12 @@ v.run('line-notifications', async ({ page, step, shot, sql, login, nav }) => {
   v.expectEqual(sql(`SELECT channel_secret IS NULL, channel_access_token IS NULL FROM line_settings`), [['t', 't']], 'keys deleted');
   step('disconnected: keys and chats removed');
   await shot('disconnected');
+
+  // Put store A back to every day (other journeys expect the seed state).
+  await nav('ตั้งค่า');
+  await page.getByRole('group', { name: `วันเปิดร้าน ${v.STORES.a}` }).getByRole('button', { name: 'อา หยุด' }).click();
+  await page.getByRole('group', { name: `วันเปิดร้าน ${v.STORES.a}` }).getByRole('button', { name: 'อา เปิด' }).waitFor();
+  v.expectEqual(sql(`SELECT open_weekdays FROM stores WHERE id = ${storeA}`), [['{0,1,2,3,4,5,6}']], 'Sunday back on');
 
   // A member does not see the card and cannot open the API.
   await page.context().clearCookies();

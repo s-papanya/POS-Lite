@@ -24,6 +24,9 @@ export interface LineStatus {
   summaryHour: number
   summaryDay: LineSummaryDay
   summarySentOn: string | null
+  /** "Forgot to record" reminder on opening days without sales. */
+  reminder: boolean
+  reminderHour: number
   schedulerSeenAt: string | null
   recipients: LineRecipient[]
 }

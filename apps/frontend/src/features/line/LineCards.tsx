@@ -317,17 +317,20 @@ export function NotificationSettingsCard({ status, onChange }: { status: LineSta
   const [dailySummary, setDailySummary] = useState(status.dailySummary)
   const [summaryHour, setSummaryHour] = useState(status.summaryHour)
   const [summaryDay, setSummaryDay] = useState<LineSummaryDay>(status.summaryDay)
+  const [reminder, setReminder] = useState(status.reminder)
+  const [reminderHour, setReminderHour] = useState(status.reminderHour)
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
   const [loadedAt] = useState(() => Date.now())
   // The timer runs every hour (AWS) or every 5 minutes (server); 2 hours without it means none is set up.
+  const timerNeeded = status.dailySummary || status.reminder
   const schedulerMissing = !status.schedulerSeenAt || loadedAt - Date.parse(status.schedulerSeenAt) > 2 * 3_600_000
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSaved(false)
     void run(async () => {
-      onChange(await api.put<LineStatus>('/line/settings', { notifyPending, dailySummary, summaryHour, summaryDay, appUrl: appUrl() }))
+      onChange(await api.put<LineStatus>('/line/settings', { notifyPending, dailySummary, summaryHour, summaryDay, reminder, reminderHour, appUrl: appUrl() }))
       setSaved(true)
     })
   }
@@ -343,6 +346,28 @@ export function NotificationSettingsCard({ status, onChange }: { status: LineSta
             <span className="block text-sm text-stone-500">ทันทีที่มีคนพิมพ์ข้อความแล้วมีรายการที่ระบบยังไม่รู้หมวด</span>
           </span>
         </label>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-1 size-5 accent-brand" checked={reminder} onChange={(e) => setReminder(e.target.checked)} />
+          <span>
+            <span className="block font-medium">เตือนให้บันทึก</span>
+            <span className="block text-sm text-stone-500">
+              ถ้าถึงเวลาที่ตั้งแล้วร้านไหนยังไม่มียอดขายของวันนี้ (เฉพาะวันเปิดร้าน ตั้งได้ที่ ตั้งค่า → ร้านค้า)
+            </span>
+          </span>
+        </label>
+        {reminder && (
+          <div className="rounded-xl bg-stone-50 p-3">
+            <Label text="เตือนเวลา (เวลาไทย)">
+              <select className={inputClass} value={reminderHour} onChange={(e) => setReminderHour(Number(e.target.value))}>
+                {hours.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, '0')}:00 น.
+                  </option>
+                ))}
+              </select>
+            </Label>
+          </div>
+        )}
         <label className="flex items-start gap-3">
           <input type="checkbox" className="mt-1 size-5 accent-brand" checked={dailySummary} onChange={(e) => setDailySummary(e.target.checked)} />
           <span>
@@ -372,12 +397,12 @@ export function NotificationSettingsCard({ status, onChange }: { status: LineSta
                 ]}
               />
             </div>
-            {status.dailySummary && schedulerMissing && (
-              <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
-                ⚠️ ยังไม่พบตัวตั้งเวลาของระบบ สรุปประจำวันจะยังไม่ถูกส่งอัตโนมัติ ผู้ติดตั้งระบบบน AWS ต้องเปิดตัวตั้งเวลาก่อน (ดูคู่มือ deploy-aws.md หัวข้อ "LINE")
-              </p>
-            )}
           </div>
+        )}
+        {timerNeeded && schedulerMissing && (
+          <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
+            ⚠️ ยังไม่พบตัวตั้งเวลาของระบบ การเตือนให้บันทึกและสรุปประจำวันจะยังไม่ถูกส่งอัตโนมัติ ผู้ติดตั้งระบบบน AWS ต้องเปิดตัวตั้งเวลาก่อน (ดูคู่มือ deploy-aws.md หัวข้อ "LINE")
+          </p>
         )}
         <ErrorText message={error} />
         <Button type="submit" disabled={busy} className="w-full">

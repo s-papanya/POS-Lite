@@ -14,6 +14,9 @@ export interface LineSettings {
   summaryHour: number;
   summaryDay: SummaryDay;
   summarySentOn: string | null;
+  reminder: boolean;
+  reminderHour: number;
+  reminderSentOn: string | null;
   schedulerSeenAt: Date | null;
 }
 
@@ -40,6 +43,9 @@ const DEFAULTS: LineSettings = {
   summaryHour: 21,
   summaryDay: "today",
   summarySentOn: null,
+  reminder: false,
+  reminderHour: 20,
+  reminderSentOn: null,
   schedulerSeenAt: null,
 };
 
@@ -48,6 +54,7 @@ const SETTINGS_COLUMNS = `
   bot_name AS "botName", bot_basic_id AS "botBasicId", app_url AS "appUrl",
   notify_pending AS "notifyPending", daily_summary AS "dailySummary",
   summary_hour AS "summaryHour", summary_day AS "summaryDay", summary_sent_on AS "summarySentOn",
+  reminder, reminder_hour AS "reminderHour", reminder_sent_on AS "reminderSentOn",
   scheduler_seen_at AS "schedulerSeenAt"`;
 
 export async function getSettings(): Promise<LineSettings> {
@@ -66,6 +73,9 @@ const COLUMN_OF: Record<keyof LineSettings, string> = {
   summaryHour: "summary_hour",
   summaryDay: "summary_day",
   summarySentOn: "summary_sent_on",
+  reminder: "reminder",
+  reminderHour: "reminder_hour",
+  reminderSentOn: "reminder_sent_on",
   schedulerSeenAt: "scheduler_seen_at",
 };
 
@@ -93,6 +103,16 @@ export async function claimDailySummary(today: string): Promise<boolean> {
   const { rowCount } = await pool.query(
     `UPDATE line_settings SET summary_sent_on = $1
       WHERE daily_summary AND (summary_sent_on IS NULL OR summary_sent_on < $1)`,
+    [today],
+  );
+  return rowCount === 1;
+}
+
+/** Same as claimDailySummary, for the "forgot to record" reminder. */
+export async function claimReminder(today: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `UPDATE line_settings SET reminder_sent_on = $1
+      WHERE reminder AND (reminder_sent_on IS NULL OR reminder_sent_on < $1)`,
     [today],
   );
   return rowCount === 1;

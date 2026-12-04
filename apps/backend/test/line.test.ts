@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../src/configs/db";
-import { dailySummaryText, runScheduledTasks } from "../src/services/line.service";
+import { dailySummaryText, reminderText, runScheduledTasks } from "../src/services/line.service";
 import { handler } from "../src/lambda";
 import { addEntry, addFixedCost, categoryId, createStore, createUser, resetDatabase, testPassword } from "./helpers";
 import { startApi, type Api } from "./http";
@@ -276,18 +276,19 @@ describe("daily summary", () => {
   it("goes out once a day, at or after the chosen hour", async () => {
     await connect();
     await enabledRecipient();
-    expect(await runScheduledTasks(at(22))).toEqual({ dailySummary: "off" });
+    const summary = async (now: Date) => (await runScheduledTasks(now)).dailySummary;
+    expect(await summary(at(22))).toEqual({ status: "off" });
 
     await api.call("PUT", "/line/settings", { notifyPending: true, dailySummary: true, summaryHour: 21, summaryDay: "today" }, admin);
     lineCalls = [];
-    expect(await runScheduledTasks(at(20))).toEqual({ dailySummary: "not-yet" });
-    expect(await runScheduledTasks(at(21))).toMatchObject({ dailySummary: "sent", sent: 1 });
-    expect(await runScheduledTasks(at(22))).toEqual({ dailySummary: "already-sent" });
+    expect(await summary(at(20))).toEqual({ status: "not-yet" });
+    expect(await summary(at(21))).toMatchObject({ status: "sent", sent: 1 });
+    expect(await summary(at(22))).toEqual({ status: "already-sent" });
     expect(pushes()).toHaveLength(1);
     expect(pushes()[0]!.body.messages[0].text).toContain("10 พ.ย. 2569");
 
     // Next day, a missed hour is caught up by the next run.
-    expect(await runScheduledTasks(at(23, "2026-11-11"))).toMatchObject({ dailySummary: "sent" });
+    expect(await summary(at(23, "2026-11-11"))).toMatchObject({ status: "sent" });
     const { rows } = await pool.query(`SELECT summary_sent_on, scheduler_seen_at FROM line_settings`);
     expect(rows[0].summary_sent_on).toBe("2026-11-11");
     expect(rows[0].scheduler_seen_at).not.toBeNull();
@@ -298,19 +299,102 @@ describe("daily summary", () => {
     await enabledRecipient();
     await api.call("PUT", "/line/settings", { notifyPending: true, dailySummary: true, summaryHour: 7, summaryDay: "yesterday" }, admin);
     lineCalls = [];
-    expect(await runScheduledTasks(at(7, "2026-11-11"))).toMatchObject({ dailySummary: "sent" });
+    expect((await runScheduledTasks(at(7, "2026-11-11"))).dailySummary).toMatchObject({ status: "sent" });
     expect(pushes()[0]!.body.messages[0].text).toContain("10 พ.ย. 2569");
   });
 
   it("the Lambda runs it when EventBridge Scheduler calls with the task payload", async () => {
     const result = await handler({ task: "scheduled-tasks" }, {});
     expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body!)).toEqual({ dailySummary: "off" });
+    expect(JSON.parse(result.body!)).toEqual({ reminder: { status: "off" }, dailySummary: { status: "off" } });
   });
 
   it("settings are validated", async () => {
     const bad = { notifyPending: true, dailySummary: true, summaryHour: 24, summaryDay: "today" };
     expect((await api.call("PUT", "/line/settings", bad, admin)).status).toBe(400);
     expect((await api.call("PUT", "/line/settings", { ...bad, summaryHour: 8, summaryDay: "tomorrow" }, admin)).status).toBe(400);
+  });
+});
+
+describe("opening days and the forgot-to-record reminder", () => {
+  // 2026-11-08 is a Sunday, 2026-11-09 a Monday.
+  const at = (hourInThailand: number, day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + (hourInThailand - 7) * 3_600_000);
+  const closedOnSunday = [1, 2, 3, 4, 5, 6];
+
+  async function setOpenDays(id: number, openWeekdays: number[]) {
+    const res = await api.call("PATCH", `/stores/${id}`, { openWeekdays }, admin);
+    expect(res.status).toBe(200);
+    return res.json.store;
+  }
+
+  it("stores keep their opening weekdays (every day by default), sorted and without repeats", async () => {
+    expect((await api.call("GET", "/stores", undefined, mom)).json.stores[0].openWeekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect((await setOpenDays(storeId, [6, 1, 1, 3])).openWeekdays).toEqual([1, 3, 6]);
+    expect((await api.call("PATCH", `/stores/${storeId}`, { openWeekdays: [7] }, admin)).status).toBe(400);
+    expect((await api.call("PATCH", `/stores/${storeId}`, { openWeekdays: [1] }, mom)).status).toBe(403);
+  });
+
+  it("lists open stores without sales, and says when only expenses were recorded", async () => {
+    const coffee = await createStore("ร้านกาแฟ");
+    const done = await createStore("ร้านเสร็จแล้ว");
+    await addEntry(coffee, "2026-11-09", await categoryId("วัตถุดิบ"), "200");
+    await addEntry(done, "2026-11-09", await categoryId("ยอดขาย", "income"), "900");
+
+    const text = await reminderText("2026-11-09", "https://shop.example");
+    expect(text).toContain("📝 อย่าลืมบันทึกของวันนี้");
+    expect(text).toContain("• ร้านก๋วยเตี๋ยว: ยังไม่มีรายการเลย");
+    expect(text).toContain("• ร้านกาแฟ: มีรายจ่ายแล้ว แต่ยังไม่มียอดขาย");
+    expect(text).not.toContain("ร้านเสร็จแล้ว");
+    expect(text).toContain("https://shop.example/record");
+  });
+
+  it("stays quiet on a store's day off, even with a purchase recorded that day", async () => {
+    await setOpenDays(storeId, closedOnSunday);
+    await addEntry(storeId, "2026-11-08", await categoryId("วัตถุดิบ"), "1500"); // stock bought on Sunday
+    expect(await reminderText("2026-11-08", null)).toBeNull();
+    expect(await reminderText("2026-11-09", null)).toContain("ร้านก๋วยเตี๋ยว: ยังไม่มีรายการเลย");
+  });
+
+  it("the daily summary says วันหยุด instead of warning on a day off", async () => {
+    await setOpenDays(storeId, closedOnSunday);
+    const sunday = await dailySummaryText("2026-11-08", null);
+    expect(sunday).toContain("🏪 ร้านก๋วยเตี๋ยว\n🌙 วันหยุด");
+    expect(sunday).not.toContain("ยังไม่ได้บันทึก");
+    expect(await dailySummaryText("2026-11-09", null)).toContain("⚠️ ยังไม่ได้บันทึกรายการ");
+  });
+
+  it("a purchase on a day off does not make it an open day for wages", async () => {
+    // Per-day wages only on open days = days with income. Sunday's purchase is just that day's cost.
+    await setOpenDays(storeId, closedOnSunday);
+    await addFixedCost({ storeId, period: "daily", amount: "400", openDaysOnly: true, startDate: "2026-11-01" });
+    await addEntry(storeId, "2026-11-08", await categoryId("วัตถุดิบ"), "1500");
+    await addEntry(storeId, "2026-11-09", await categoryId("ยอดขาย", "income"), "3000");
+    const days = (await api.call("GET", `/reports/daily?from=2026-11-08&to=2026-11-09&storeId=${storeId}`, undefined, mom)).json.days;
+    expect(days).toMatchObject([
+      { date: "2026-11-08", income: "0.00", expense: "1500.00", fixedCost: "0.00", profit: "-1500.00" },
+      { date: "2026-11-09", income: "3000.00", expense: "0.00", fixedCost: "400.00", profit: "2600.00" },
+    ]);
+  });
+
+  it("is checked once a day at the chosen hour, and only sent when something is missing", async () => {
+    await connect();
+    await enabledRecipient();
+    const settings = { notifyPending: true, dailySummary: false, summaryHour: 21, summaryDay: "today" };
+    await api.call("PUT", "/line/settings", { ...settings, reminder: true, reminderHour: 20 }, admin);
+    expect((await api.call("GET", "/line", undefined, admin)).json).toMatchObject({ reminder: true, reminderHour: 20 });
+    lineCalls = [];
+    const reminder = async (now: Date) => (await runScheduledTasks(now)).reminder;
+
+    expect(await reminder(at(19, "2026-11-09"))).toEqual({ status: "not-yet" });
+    expect(await reminder(at(20, "2026-11-09"))).toMatchObject({ status: "sent", sent: 1 });
+    expect(await reminder(at(21, "2026-11-09"))).toEqual({ status: "already-checked" });
+    expect(pushes()).toHaveLength(1);
+    expect(pushes()[0]!.body.messages[0].text).toContain("ร้านก๋วยเตี๋ยว: ยังไม่มีรายการเลย");
+
+    await addEntry(storeId, "2026-11-10", await categoryId("ยอดขาย", "income"), "100");
+    expect(await reminder(at(20, "2026-11-10"))).toEqual({ status: "all-recorded" });
+    await setOpenDays(storeId, closedOnSunday);
+    expect(await reminder(at(20, "2026-11-15"))).toEqual({ status: "all-recorded" }); // a Sunday
+    expect(pushes()).toHaveLength(1);
   });
 });
