@@ -1,6 +1,6 @@
 import type { Ingredient } from '../../types/api'
 import { Button } from '../../components/ui'
-import { PhotoPicker } from '../media/PhotoPicker'
+import { StepMediaPicker } from './StepMediaPicker'
 import { newStep, type StepDraft } from './steps'
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
   onBusyChange: (busy: boolean) => void
 }
 
-/** "How to make it": numbered steps, each with text, an optional photo and the ingredients it uses. */
+/** "How to make it": numbered steps, each with text, an optional photo or short clip and the ingredients it uses. */
 export function StepsEditor({ steps, onChange, available, onBusyChange }: Props) {
   const update = (key: number, patch: Partial<StepDraft>) => onChange(steps.map((s) => (s.key === key ? { ...s, ...patch } : s)))
   const move = (index: number, by: number) => {
@@ -67,7 +67,7 @@ export function StepsEditor({ steps, onChange, available, onBusyChange }: Props)
                 })}
               </div>
             )}
-            <PhotoPicker label={`รูปขั้นที่ ${index + 1}`} value={s.photo} onChange={(photo) => update(s.key, { photo })} onBusyChange={onBusyChange} />
+            <StepMediaPicker step={index + 1} value={s.media} onChange={(media) => update(s.key, { media })} onBusyChange={onBusyChange} />
           </li>
         ))}
       </ol>

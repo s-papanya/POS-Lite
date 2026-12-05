@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import * as mediaRepository from "../repositories/media.repository";
 import { HttpError, notFound } from "../helpers/httpError";
-import { MEDIA_TYPES, type MediaKind } from "../schemas/media.schema";
+import { MAX_STEP_CLIP_BYTES, MEDIA_TYPES, type MediaKind } from "../schemas/media.schema";
 import * as storage from "./mediaStorage";
 
 /** A file as the app sees it. */
@@ -44,6 +44,14 @@ export async function requireVideo(id: string | null): Promise<void> {
   if (id === null) return;
   const row = await mediaRepository.find(id);
   if (!row || row.kind !== "video") throw new HttpError(400, "Unknown video");
+}
+
+/** A step's `mediaId` must name an uploaded image or a short clip. */
+export async function requireStepMedia(id: string | null): Promise<void> {
+  if (id === null) return;
+  const row = await mediaRepository.find(id);
+  if (!row) throw new HttpError(400, "Unknown photo or clip");
+  if (row.kind === "video" && row.sizeBytes > MAX_STEP_CLIP_BYTES) throw new HttpError(400, "Step clip is too large");
 }
 
 /**

@@ -21,7 +21,7 @@ export async function listIngredients() {
 export type Recipe = Omit<RecipeRow, "photo" | "video" | "videoYoutubeId" | "steps"> & {
   photo: mediaService.Media | null;
   video: { type: "youtube"; youtubeId: string } | ({ type: "file" } & mediaService.Media) | null;
-  steps: { instruction: string; photo: mediaService.Media | null; ingredientIds: number[] }[];
+  steps: { instruction: string; media: (mediaService.Media & { kind: "image" | "video" }) | null; ingredientIds: number[] }[];
 };
 
 function withMediaUrls({ photo, video, videoYoutubeId, steps, ...r }: RecipeRow): Recipe {
@@ -31,7 +31,7 @@ function withMediaUrls({ photo, video, videoYoutubeId, steps, ...r }: RecipeRow)
     video: videoYoutubeId
       ? { type: "youtube", youtubeId: videoYoutubeId }
       : video && { type: "file", ...mediaService.toMedia(video) },
-    steps: steps.map((s) => ({ ...s, photo: s.photo && mediaService.toMedia(s.photo) })),
+    steps: steps.map((s) => ({ ...s, media: s.media && { kind: s.media.kind, ...mediaService.toMedia(s.media) } })),
   };
 }
 
@@ -39,10 +39,10 @@ export async function listRecipes() {
   return (await recipesRepository.listRecipes()).map(withMediaUrls);
 }
 
-/** Every photo must be an uploaded image and the video an uploaded video. */
+/** Photos must be uploaded images, step media a photo or short clip, the video an uploaded video. */
 async function checkRecipeMedia(input: RecipeInput) {
   await mediaService.requireImage(input.photoId);
-  for (const step of input.steps) await mediaService.requireImage(step.photoId);
+  for (const step of input.steps) await mediaService.requireStepMedia(step.mediaId);
   await mediaService.requireVideo(input.videoId);
 }
 

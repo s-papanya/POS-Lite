@@ -109,6 +109,7 @@ export function VideoField({ value, onChange, onBusyChange }: Props) {
             id={inputId}
             type="file"
             accept="video/mp4,video/quicktime"
+            aria-label="เลือกคลิปวิดีโอวิธีทำ"
             className="sr-only"
             disabled={uploading}
             onChange={(e) => {

@@ -15,7 +15,7 @@ const REFERENCES = [
   ["ingredients", "photo_id"],
   ["recipes", "photo_id"],
   ["recipes", "video_id"],
-  ["recipe_steps", "photo_id"],
+  ["recipe_steps", "media_id"],
 ] as const;
 
 export async function create(row: MediaRow & { createdBy: number }): Promise<void> {

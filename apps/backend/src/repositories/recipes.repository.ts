@@ -42,7 +42,8 @@ export interface StoredMedia {
 
 export interface RecipeStep {
   instruction: string;
-  photo: StoredMedia | null;
+  /** A photo or a short clip. */
+  media: (StoredMedia & { kind: "image" | "video" }) | null;
   ingredientIds: number[];
 }
 
@@ -64,7 +65,7 @@ export interface Recipe {
 
 export interface RecipeStepInput {
   instruction: string;
-  photoId: string | null;
+  mediaId: string | null;
   ingredientIds: number[];
 }
 
@@ -130,7 +131,7 @@ const RECIPE_COLUMNS = `r.id, r.name, r.yield_qty::text AS "yieldQty", r.yield_u
   r.video_youtube_id AS "videoYoutubeId",
   COALESCE((SELECT json_agg(json_build_object(
                      'instruction', s.instruction,
-                     'photo', (SELECT json_build_object('id', m.id, 'key', m.storage_key) FROM media m WHERE m.id = s.photo_id),
+                     'media', (SELECT json_build_object('id', m.id, 'key', m.storage_key, 'kind', m.kind) FROM media m WHERE m.id = s.media_id),
                      'ingredientIds', COALESCE((SELECT json_agg(si.ingredient_id ORDER BY si.ingredient_id)
                                                   FROM recipe_step_ingredients si WHERE si.step_id = s.id), '[]'::json))
                    ORDER BY s.position, s.id)
@@ -176,8 +177,8 @@ async function replaceSteps(client: PoolClient, recipeId: number, steps: RecipeS
   await client.query(`DELETE FROM recipe_steps WHERE recipe_id = $1`, [recipeId]);
   for (const [position, step] of steps.entries()) {
     const { rows } = await client.query<{ id: number }>(
-      `INSERT INTO recipe_steps (recipe_id, position, instruction, photo_id) VALUES ($1, $2, $3, $4) RETURNING id`,
-      [recipeId, position, step.instruction, step.photoId],
+      `INSERT INTO recipe_steps (recipe_id, position, instruction, media_id) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [recipeId, position, step.instruction, step.mediaId],
     );
     if (step.ingredientIds.length === 0) continue;
     await client.query(

@@ -8,6 +8,9 @@ export const MEDIA_TYPES = {
 
 export const MAX_BYTES = { image: 5 * 1024 * 1024, video: 100 * 1024 * 1024 } as const;
 
+/** A step's clip loops like a GIF, so it is kept short: ~15 s in the app, this many bytes here. */
+export const MAX_STEP_CLIP_BYTES = 20 * 1024 * 1024;
+
 export type MediaKind = keyof typeof MEDIA_TYPES;
 
 export const uploadBody = z

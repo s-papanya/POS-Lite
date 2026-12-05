@@ -54,7 +54,8 @@ export const recipeBody = z
       .array(
         z.object({
           instruction: z.string().trim().min(1).max(1000),
-          photoId: mediaRef,
+          /** A photo or a short clip. */
+          mediaId: mediaRef,
           ingredientIds: z
             .array(z.number().int().positive())
             .max(50)

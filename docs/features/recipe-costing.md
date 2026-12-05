@@ -5,9 +5,18 @@ Settings → สูตรและต้นทุนขนม (page `/recipes`).
 ## Recipe photo, steps and video
 
 A recipe can have a photo of the finished cake, ordered steps and one video, so new staff can see how it is
-made. Each step (up to 30) has its text, an optional photo and the ingredients it uses; an open recipe card
-shows them as `วิธีทำ` with the amount of each ingredient (`แป้ง 400 กรัม`). Removing an ingredient from the
-recipe also removes it from the steps. The video is either a YouTube link (`youtu.be/…`, `watch?v=…`,
+made. Each step (up to 30) has its text, a photo **or** a short clip, and the ingredients it uses; an open
+recipe card shows them as `วิธีทำ` with the amount of each ingredient (`แป้ง 400 กรัม`). Removing an
+ingredient from the recipe also removes it from the steps.
+
+Step clips are short animations: at most 15 seconds (checked in the browser before upload) and 20 MB
+(checked by the API), played muted and looping like a GIF. In the card a clip plays when tapped and pauses
+on the next tap (and when scrolled away). `▶ เริ่มทำตามสูตร` (or tapping a step's number) opens a full-screen
+view with one step at a time: the clip plays by itself, the text and ingredients are below, and
+`← ก่อนหน้า` / `ถัดไป →`, a swipe or the arrow keys change step. The screen is kept on while it is open
+(where the browser supports it).
+
+The recipe can also have one longer video for the whole recipe, which is either a YouTube link (`youtu.be/…`, `watch?v=…`,
 `/shorts/…`, `/embed/…`, `/live/…`; played from `youtube-nocookie.com`) or a clip uploaded from the phone
 (MP4 or MOV up to 100 MB, about 1–2 minutes; shows upload progress). iPhone clips in HEVC may not play on
 other phones: the form suggests Settings → Camera → Formats → Most Compatible. Save is disabled while a file
@@ -47,7 +56,7 @@ It does not yet subtract what the store already has in stock.
 - File names are random UUIDs. On AWS anyone who has a file's link can open it without logging in; the names
   cannot be guessed or listed.
 - A file nothing refers to (an upload that was never saved, a replaced photo, the photo of a deleted
-  ingredient or recipe, a removed step photo or video) is deleted by the hourly scheduled task a day after it was uploaded.
+  ingredient or recipe, a removed step photo or clip, a replaced video) is deleted by the hourly scheduled task a day after it was uploaded.
 - Not in the weekly database backup: the database only stores each file's name.
 
 ## API
@@ -57,6 +66,6 @@ It does not yet subtract what the store already has in stock.
 | GET, POST · PUT, DELETE `/:id` | `/ingredients` | Ingredient prices, `brand`, `shop`, `photoId` (writes **admin**; delete refused while a recipe uses it) |
 | POST | `/media/uploads` | **Admin.** `{kind: image\|video, contentType, size}` → `{media: {id, url}, upload}`: where to send the bytes (S3 presigned POST, or `PUT /media/local/:id` without a bucket). Images: JPEG, PNG, WebP up to 5 MB; videos: MP4, MOV up to 100 MB |
 | GET, PUT | `/media/files/:key` · `/media/local/:id` | Only without a bucket: serve a file / receive an upload's bytes (admin) |
-| GET, POST · PUT, DELETE `/:id` | `/recipes` | Recipes with their ingredient lines, `photoId`, `steps: [{instruction, photoId, ingredientIds}]` (ingredients must be in the recipe), and either `youtubeUrl` or `videoId` (an uploaded video). Reads return `photo`, `steps[].photo`, `video: {type: 'youtube', youtubeId} \| {type: 'file', id, url} \| null` (writes **admin**) |
+| GET, POST · PUT, DELETE `/:id` | `/recipes` | Recipes with their ingredient lines, `photoId`, `steps: [{instruction, mediaId, ingredientIds}]` (`mediaId`: a photo or a video of at most 20 MB) (ingredients must be in the recipe), and either `youtubeUrl` or `videoId` (an uploaded video). Reads return `photo`, `steps[].media: {kind: 'image' \| 'video', id, url}`, `video: {type: 'youtube', youtubeId} \| {type: 'file', id, url} \| null` (writes **admin**) |
 
 General API rules (auth, dates, money) are in [../api.md](../api.md).

@@ -1,4 +1,4 @@
-import type { Media } from './media'
+import type { Media, StepMedia } from './media'
 
 export interface Ingredient {
   id: number
@@ -44,7 +44,8 @@ export type RecipeVideo = { type: 'youtube'; youtubeId: string } | ({ type: 'fil
 
 export interface RecipeStep {
   instruction: string
-  photo: Media | null
+  /** A photo or a short clip (≤ 15 s) that plays on a loop. */
+  media: StepMedia | null
   /** Ingredients of the recipe this step uses (their amounts come from the recipe's items). */
   ingredientIds: number[]
 }

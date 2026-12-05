@@ -1,4 +1,4 @@
-// Recipe photo, steps (with photos and the ingredients they use) and the video: YouTube link or clip.
+// Recipe photo, steps (with a photo or short clip and the ingredients they use) and the video: YouTube link or clip.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../src/configs/db";
 import { youtubeId } from "../src/schemas/media.schema";
@@ -50,15 +50,16 @@ const base = () => ({
 });
 
 describe("recipe steps and video", () => {
-  it("saves a photo, ordered steps with photos and ingredients, and a YouTube video", async () => {
+  it("saves a photo, ordered steps with a photo or clip and ingredients, and a YouTube video", async () => {
     const photo = await upload("image", "image/webp");
     const stepPhoto = await upload("image", "image/jpeg");
+    const stepClip = await upload("video", "video/mp4");
     const res = await api.call("POST", "/recipes", {
       ...base(),
       photoId: photo.id,
       steps: [
-        { instruction: "ร่อนแป้ง", photoId: stepPhoto.id, ingredientIds: [flourId] },
-        { instruction: "  ตีเนยกับแป้ง  ", ingredientIds: [butterId, flourId] },
+        { instruction: "ร่อนแป้ง", mediaId: stepPhoto.id, ingredientIds: [flourId] },
+        { instruction: "  ตีเนยกับแป้ง  ", mediaId: stepClip.id, ingredientIds: [butterId, flourId] },
         { instruction: "อบ 170 องศา 12 นาที" },
       ],
       youtubeUrl: "https://youtu.be/dQw4w9WgXcQ?si=abc",
@@ -68,9 +69,9 @@ describe("recipe steps and video", () => {
       photo,
       video: { type: "youtube", youtubeId: "dQw4w9WgXcQ" },
       steps: [
-        { instruction: "ร่อนแป้ง", photo: stepPhoto, ingredientIds: [flourId] },
-        { instruction: "ตีเนยกับแป้ง", photo: null, ingredientIds: [flourId, butterId].sort((a, b) => a - b) },
-        { instruction: "อบ 170 องศา 12 นาที", photo: null, ingredientIds: [] },
+        { instruction: "ร่อนแป้ง", media: { ...stepPhoto, kind: "image" }, ingredientIds: [flourId] },
+        { instruction: "ตีเนยกับแป้ง", media: { ...stepClip, kind: "video" }, ingredientIds: [flourId, butterId].sort((a, b) => a - b) },
+        { instruction: "อบ 170 องศา 12 นาที", media: null, ingredientIds: [] },
       ],
     });
 
@@ -100,7 +101,11 @@ describe("recipe steps and video", () => {
     expect((await post({ youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", videoId: clip.id })).status).toBe(400);
     expect((await post({ videoId: photo.id })).status).toBe(400);
     expect((await post({ photoId: clip.id })).status).toBe(400);
-    expect((await post({ steps: [{ instruction: "x", photoId: clip.id }] })).status).toBe(400);
+    // A step may show a short clip, but not a long one (20 MB at most).
+    expect((await post({ name: "คุกกี้คลิป", steps: [{ instruction: "x", mediaId: clip.id }] })).status).toBe(201);
+    const long = await api.call("POST", "/media/uploads", { kind: "video", contentType: "video/mp4", size: 20 * 1024 * 1024 + 1 }, owner);
+    expect((await post({ steps: [{ instruction: "x", mediaId: long.json.media.id }] })).status).toBe(400);
+    expect((await post({ steps: [{ instruction: "x", mediaId: "00000000-0000-4000-8000-000000000000" }] })).status).toBe(400);
     expect((await post({ steps: [{ instruction: "  " }] })).status).toBe(400);
     const other = (await api.call("POST", "/ingredients", { name: "ไข่", unit: "ฟอง", packSize: 30, packPrice: 120 }, owner)).json.ingredient.id;
     expect((await post({ steps: [{ instruction: "ใส่ไข่", ingredientIds: [other] }] })).status).toBe(400);
@@ -111,15 +116,16 @@ describe("recipe steps and video", () => {
   it("keeps recipe and step files while used, and cleans them up after the recipe is deleted", async () => {
     const photo = await upload("image", "image/webp");
     const stepPhoto = await upload("image", "image/webp");
+    const stepClip = await upload("video", "video/mp4");
     const clip = await upload("video", "video/mp4");
     const r = await api.call("POST", "/recipes", {
-      ...base(), photoId: photo.id, videoId: clip.id, steps: [{ instruction: "อบ", photoId: stepPhoto.id }],
+      ...base(), photoId: photo.id, videoId: clip.id, steps: [{ instruction: "อบ", mediaId: stepPhoto.id }, { instruction: "ตัด", mediaId: stepClip.id }],
     }, owner);
     await pool.query(`UPDATE media SET created_at = now() - interval '2 days'`);
     expect(await removeUnused()).toEqual({ removed: 0 });
 
     await api.call("DELETE", `/recipes/${r.json.recipe.id}`, undefined, owner);
-    expect(await removeUnused()).toEqual({ removed: 3 });
+    expect(await removeUnused()).toEqual({ removed: 4 });
     expect((await api.send("GET", clip.url, undefined, { cookie: owner })).status).toBe(404);
   });
 });

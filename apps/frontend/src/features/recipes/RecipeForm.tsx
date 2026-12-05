@@ -82,7 +82,7 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
       if (!QUANTITY.test(q) || Number(q) <= 0) return setError(`กรุณากรอกปริมาณของ "${map.get(r.ingredientId)?.name}" ให้ถูกต้อง`)
     }
     const ingredientIds = new Set(filled.map((r) => r.ingredientId as number))
-    const writtenSteps = steps.filter((st) => st.instruction.trim() || st.photo || st.ingredientIds.length)
+    const writtenSteps = steps.filter((st) => st.instruction.trim() || st.media || st.ingredientIds.length)
     const blank = writtenSteps.findIndex((st) => !st.instruction.trim())
     if (blank >= 0) return setError(`กรุณาเขียนวิธีทำขั้นที่ ${steps.indexOf(writtenSteps[blank]!) + 1}`)
     if (video.mode === 'youtube' && !youtubeId(video.url)) return setError('ลิงก์วิดีโอไม่ใช่ลิงก์ YouTube')
@@ -90,7 +90,7 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
       photoId: photo?.id ?? null,
       steps: writtenSteps.map((st) => ({
         instruction: st.instruction.trim(),
-        photoId: st.photo?.id ?? null,
+        mediaId: st.media?.id ?? null,
         // An ingredient taken out of the recipe drops out of its steps too.
         ingredientIds: st.ingredientIds.filter((id) => ingredientIds.has(id)),
       })),
