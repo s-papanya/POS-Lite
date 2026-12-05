@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalText } from "./common.schema";
+import { mediaRef } from "./media.schema";
 
 /** Positive quantity with at most 3 decimals, as a string like "1000" or "0.250". */
 const quantity = z
@@ -17,6 +18,12 @@ const price = z
 
 const name = z.string().trim().min(1).max(100);
 const unit = z.string().trim().min(1).max(20);
+const shortText = z
+  .string()
+  .trim()
+  .max(100)
+  .nullish()
+  .transform((v) => (v ? v : null));
 
 export const ingredientBody = z.object({
   name,
@@ -24,6 +31,9 @@ export const ingredientBody = z.object({
   packSize: quantity,
   packPrice: price,
   note: optionalText,
+  brand: shortText,
+  shop: shortText,
+  photoId: mediaRef,
 });
 
 export const recipeBody = z

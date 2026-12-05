@@ -1,6 +1,7 @@
 // LINE notifications: connection settings, who receives them, the webhook that registers chats,
 // the messages themselves, and the daily summary timer.
 import * as lineRepository from "../repositories/line.repository";
+import * as mediaService from "./media.service";
 import type { LineSettings, RecipientType } from "../repositories/line.repository";
 import * as quickEntriesRepository from "../repositories/quickEntries.repository";
 import * as storesRepository from "../repositories/stores.repository";
@@ -409,7 +410,12 @@ export async function runScheduledTasks(now = new Date()) {
   // The reminder goes first: at the same hour, "please record" reads better before the summary.
   const reminder = await runReminder(s, clock);
   const dailySummary = await runDailySummary(s, clock);
-  return { reminder, dailySummary };
+  // Not LINE, but the same hourly timer: delete uploaded files nothing uses any more.
+  const media = await mediaService.removeUnused(now).catch((err: unknown) => {
+    console.error("media clean-up failed", err);
+    return { removed: 0, failed: true };
+  });
+  return { reminder, dailySummary, media };
 }
 
 type Clock = { date: string; hour: number };

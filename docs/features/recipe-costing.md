@@ -2,11 +2,42 @@
 
 Settings → สูตรและต้นทุนขนม (page `/recipes`). Ingredient prices as bought (e.g. 1000 กรัม for 45 baht) and fixed recipes (ingredients per batch, pieces per batch, optional selling price). Shows the planned cost per batch and per piece, cost as % of the selling price, gross profit per piece, and which ingredients make up most of the cost. Changing an ingredient's price recalculates every recipe. Recipes are shared by all stores; everyone can view them, admins edit them. Comparing the recipe with what baking really used is planned next.
 
+## Photos, brand and shop
+
+Each ingredient can have a photo of the exact product to buy, its brand and the shop it comes from, so the
+person shopping buys the right thing. The photo is taken or picked on the phone in the ingredient form; the
+app shrinks it (WebP, at most 1600 px, usually 100–400 KB) and uploads it right away. See
+[Uploaded files](#uploaded-files) for where files live.
+
+## Shopping list (ต้องซื้อ)
+
+Tab `ต้องซื้อ`: choose how many batches of each recipe to make. The list adds up what the batches use, rounds
+each ingredient up to whole packs (`ซื้อ 2 × 1,000 กรัม`, `ใช้ 1,200 กรัม`), prices them at the recorded pack
+price and groups them by shop (ingredients without a shop last), with the photo and brand. Items can be ticked
+off while shopping. The plan and the ticks are kept on that phone only (browser storage) until `เริ่มรายการใหม่`.
+It does not yet subtract what the store already has in stock.
+
+## Uploaded files
+
+- **AWS:** a private S3 bucket `pos-lite-web-media-…` (`infra/terraform/media.tf`) served by CloudFront at
+  `/media/<id>.<ext>`. The browser uploads straight to S3 with a presigned POST from the API that fixes the
+  file's name, type and exact size, so files never pass through Lambda. Deleted files stay recoverable as old
+  versions for 30 days.
+- **DEV / single server** (no `MEDIA_BUCKET`): files go to `MEDIA_DIR` (default `uploads/` in the backend's
+  working directory) and are served by the API at `/api/media/files/<id>.<ext>` to logged-in users.
+- File names are random UUIDs. On AWS anyone who has a file's link can open it without logging in; the names
+  cannot be guessed or listed.
+- A file nothing refers to (an upload that was never saved, a replaced photo, the photo of a deleted
+  ingredient) is deleted by the hourly scheduled task a day after it was uploaded.
+- Not in the weekly database backup: the database only stores each file's name.
+
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, POST · PUT, DELETE `/:id` | `/ingredients` | Ingredient prices (writes **admin**; delete refused while a recipe uses it) |
+| GET, POST · PUT, DELETE `/:id` | `/ingredients` | Ingredient prices, `brand`, `shop`, `photoId` (writes **admin**; delete refused while a recipe uses it) |
+| POST | `/media/uploads` | **Admin.** `{kind: image\|video, contentType, size}` → `{media: {id, url}, upload}`: where to send the bytes (S3 presigned POST, or `PUT /media/local/:id` without a bucket). Images: JPEG, PNG, WebP up to 5 MB |
+| GET, PUT | `/media/files/:key` · `/media/local/:id` | Only without a bucket: serve a file / receive an upload's bytes (admin) |
 | GET, POST · PUT, DELETE `/:id` | `/recipes` | Recipes with their ingredient lines (writes **admin**) |
 
 General API rules (auth, dates, money) are in [../api.md](../api.md).

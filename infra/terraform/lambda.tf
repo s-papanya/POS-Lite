@@ -76,6 +76,7 @@ resource "aws_lambda_function" "api" {
       PG_POOL_MAX            = "2"
       ORIGIN_SECRET          = random_password.origin_secret.result
       CLIENT_IP_HEADER       = "cloudfront-viewer-address"
+      MEDIA_BUCKET           = aws_s3_bucket.media.bucket
     }
   }
 

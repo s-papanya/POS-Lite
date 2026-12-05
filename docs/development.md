@@ -29,6 +29,8 @@ Log in as the admin and add other accounts (e.g. for Mom) in Settings → ผู
 | `TRUST_PROXY` | `loopback` | Express "trust proxy" setting; `1` when running behind one reverse proxy (as in the Docker setup) |
 | `PG_POOL_MAX` | `10` | Max database connections per process (2 on Lambda) |
 | `ORIGIN_SECRET` | — | If set, `/api` requests must send it in `X-Origin-Verify` (CloudFront adds it on AWS) |
+| `MEDIA_BUCKET` | — | S3 bucket for uploaded photos (set by Terraform on AWS). Unset: files are kept in `MEDIA_DIR` |
+| `MEDIA_DIR` | `uploads` | Folder for uploaded files when there is no bucket (relative to the backend's working directory) |
 | `CLIENT_IP_HEADER` | — | Header holding the real client IP from a trusted CDN (`cloudfront-viewer-address` on AWS) |
 | `DATABASE_URL_SSM_PARAM` | — | Lambda only: SSM parameter to read `DATABASE_URL` from at cold start |
 

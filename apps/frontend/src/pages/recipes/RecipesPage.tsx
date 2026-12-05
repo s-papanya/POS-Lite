@@ -7,9 +7,10 @@ import { useAuth } from '../../features/auth/authContext'
 import { byId, costPerUnit, costRatioTone, formatCost, recipeCost } from '../../features/recipes/costing'
 import { IngredientForm } from '../../features/recipes/IngredientForm'
 import { RecipeForm } from '../../features/recipes/RecipeForm'
+import { ShoppingList } from '../../features/recipes/ShoppingList'
 import { formatMoney, formatPercent, formatShortDate, dateOfTimestamp } from '../../utils/format'
 
-type Tab = 'recipes' | 'ingredients'
+type Tab = 'recipes' | 'ingredients' | 'shopping'
 
 const toneClass = { good: 'bg-emerald-50 text-income', warn: 'bg-amber-50 text-amber-800', bad: 'bg-red-50 text-expense' }
 
@@ -117,6 +118,7 @@ export function RecipesPage() {
         options={[
           { value: 'recipes', label: 'สูตรขนม' },
           { value: 'ingredients', label: 'วัตถุดิบ' },
+          { value: 'shopping', label: 'ต้องซื้อ' },
         ]}
       />
       <ErrorText message={error} />
@@ -150,10 +152,12 @@ export function RecipesPage() {
         </Card>
       )}
 
+      {data && tab === 'shopping' && <ShoppingList recipes={data.recipes} ingredients={data.ingredients} />}
+
       {data && tab === 'ingredients' && (
         <Card className="space-y-3">
           <p className="text-sm text-stone-500">
-            ใส่ราคาตามที่ซื้อจริง เมื่อราคาเปลี่ยนให้แก้ที่นี่ที่เดียว ต้นทุนของทุกสูตรจะคำนวณใหม่ให้
+            ใส่ราคาตามที่ซื้อจริง เมื่อราคาเปลี่ยนให้แก้ที่นี่ที่เดียว ต้นทุนของทุกสูตรจะคำนวณใหม่ให้ ใส่รูป ยี่ห้อ และร้านไว้ คนไปซื้อจะได้ซื้อถูกของ
           </p>
           <ul className="space-y-2">
             {data.ingredients.map((i) =>
@@ -169,11 +173,19 @@ export function RecipesPage() {
                     onClick={() => setEditing(i.id)}
                     className="flex w-full items-center justify-between gap-3 rounded-xl border border-stone-200 px-3 py-2 text-left disabled:cursor-default"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{i.name}</span>
+                    {i.photo ? (
+                      <img src={i.photo.url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <span className="size-12 shrink-0 rounded-lg bg-stone-100" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {i.name}
+                        {i.brand && <span className="font-normal text-stone-500"> · {i.brand}</span>}
+                      </span>
                       <span className="block truncate text-xs text-stone-500">
-                        {Number(i.packSize).toLocaleString('th-TH')} {i.unit} ราคา {formatMoney(i.packPrice)} บาท · อัปเดต{' '}
-                        {formatShortDate(dateOfTimestamp(i.updatedAt))}
+                        {Number(i.packSize).toLocaleString('th-TH')} {i.unit} ราคา {formatMoney(i.packPrice)} บาท
+                        {i.shop ? ` · ${i.shop}` : ''} · อัปเดต {formatShortDate(dateOfTimestamp(i.updatedAt))}
                       </span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">

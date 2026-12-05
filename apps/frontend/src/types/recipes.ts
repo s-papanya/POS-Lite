@@ -1,3 +1,5 @@
+import type { Media } from './media'
+
 export interface Ingredient {
   id: number
   name: string
@@ -7,6 +9,11 @@ export interface Ingredient {
   packSize: string
   packPrice: string
   note: string | null
+  brand: string | null
+  /** Where it is bought, e.g. แม็คโคร. */
+  shop: string | null
+  /** Photo of the product to buy. */
+  photo: Media | null
   updatedAt: string
   recipeCount: number
 }

@@ -3,7 +3,7 @@ import type { Ingredient } from '../../types/api'
 import { byId, costPerUnit, costRatioTone, formatCost, recipeCost } from './costing'
 
 const ingredient = (id: number, packSize: string, packPrice: string): Ingredient => ({
-  id, name: `i${id}`, unit: 'กรัม', packSize, packPrice, note: null, updatedAt: '', recipeCount: 0,
+  id, name: `i${id}`, unit: 'กรัม', packSize, packPrice, note: null, brand: null, shop: null, photo: null, updatedAt: '', recipeCount: 0,
 })
 
 describe('recipe costing', () => {

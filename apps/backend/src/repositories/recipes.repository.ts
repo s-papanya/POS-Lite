@@ -8,6 +8,11 @@ export interface Ingredient {
   packSize: string;
   packPrice: string;
   note: string | null;
+  brand: string | null;
+  /** Where it is bought. */
+  shop: string | null;
+  /** Stored photo of the product, or null. */
+  photo: { id: string; key: string } | null;
   updatedAt: string;
   /** How many recipes use it (an ingredient in use cannot be deleted). */
   recipeCount: number;
@@ -19,6 +24,9 @@ export interface IngredientInput {
   packSize: string;
   packPrice: string;
   note: string | null;
+  brand: string | null;
+  shop: string | null;
+  photoId: string | null;
 }
 
 export interface RecipeItem {
@@ -40,7 +48,8 @@ export interface Recipe {
 export type RecipeInput = Omit<Recipe, "id" | "updatedAt">;
 
 const INGREDIENT_COLUMNS = `i.id, i.name, i.unit, i.pack_size::text AS "packSize", i.pack_price::text AS "packPrice",
-  i.note, i.updated_at AS "updatedAt",
+  i.note, i.brand, i.shop, i.updated_at AS "updatedAt",
+  (SELECT json_build_object('id', m.id, 'key', m.storage_key) FROM media m WHERE m.id = i.photo_id) AS photo,
   (SELECT count(DISTINCT ri.recipe_id)::int FROM recipe_items ri WHERE ri.ingredient_id = i.id) AS "recipeCount"`;
 
 export async function listIngredients(): Promise<Ingredient[]> {
@@ -55,17 +64,19 @@ export async function findIngredient(id: number): Promise<Ingredient | null> {
 
 export async function createIngredient(input: IngredientInput): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO ingredients (name, unit, pack_size, pack_price, note) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [input.name, input.unit, input.packSize, input.packPrice, input.note],
+    `INSERT INTO ingredients (name, unit, pack_size, pack_price, note, brand, shop, photo_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [input.name, input.unit, input.packSize, input.packPrice, input.note, input.brand, input.shop, input.photoId],
   );
   return rows[0]!.id;
 }
 
 export async function updateIngredient(id: number, input: IngredientInput): Promise<boolean> {
   const { rowCount } = await pool.query(
-    `UPDATE ingredients SET name = $2, unit = $3, pack_size = $4, pack_price = $5, note = $6, updated_at = now()
+    `UPDATE ingredients SET name = $2, unit = $3, pack_size = $4, pack_price = $5, note = $6, brand = $7, shop = $8,
+            photo_id = $9, updated_at = now()
       WHERE id = $1`,
-    [id, input.name, input.unit, input.packSize, input.packPrice, input.note],
+    [id, input.name, input.unit, input.packSize, input.packPrice, input.note, input.brand, input.shop, input.photoId],
   );
   return rowCount === 1;
 }
