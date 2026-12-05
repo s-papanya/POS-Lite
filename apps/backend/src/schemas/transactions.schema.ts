@@ -39,6 +39,15 @@ export const transactionBody = z.object({
 
 export type TransactionBody = z.infer<typeof transactionBody>;
 
+/** POST /transactions/batch: several entries for one store and date, saved together (all or none). */
+export const transactionBatchBody = z.object({
+  storeId: z.number().int().positive(),
+  date: isoDate,
+  items: z.array(transactionBody.omit({ storeId: true, date: true })).min(1).max(50),
+});
+
+export type TransactionBatchBody = z.infer<typeof transactionBatchBody>;
+
 /**
  * GET /transactions: a date range plus optional search and filters.
  * `q` matches words in the note, category, supplier, channel, unit, store and who recorded it

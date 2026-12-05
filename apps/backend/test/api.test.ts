@@ -115,6 +115,30 @@ describe("entries", () => {
     expect((await bad({ storeId: 9999 })).status).toBe(404);
   });
 
+  it("saves several entries at once, all or none", async () => {
+    const storeId = await createStore("A");
+    const mom = await login("mom", MOM_PASSWORD);
+    const ingredients = await categoryId("วัตถุดิบ");
+    const sales = await categoryId("ยอดขาย", "income");
+    const batch = (items: object[]) => call("POST", "/transactions/batch", { storeId, date: "2025-03-02", items }, mom);
+
+    const saved = await batch([
+      { categoryId: ingredients, amount: "500", note: "หมู" },
+      { categoryId: ingredients, amount: "1200.50", quantity: "2", unit: "กก." },
+      { categoryId: sales, amount: "3000" },
+    ]);
+    expect(saved.status).toBe(201);
+    expect(saved.json.transactions).toHaveLength(3);
+    expect(saved.json.transactions[0]).toMatchObject({ kind: "expense", amount: "500.00", note: "หมู", date: "2025-03-02" });
+    expect(saved.json.transactions[2]).toMatchObject({ kind: "income", amount: "3000.00" });
+
+    // One bad item (unknown category) saves nothing.
+    expect((await batch([{ categoryId: ingredients, amount: "10" }, { categoryId: 99999, amount: "10" }])).status).toBe(404);
+    expect((await batch([])).status).toBe(400);
+    const list = await call("GET", `/transactions?from=2025-03-02&to=2025-03-02&storeId=${storeId}`, undefined, mom);
+    expect(list.json.transactions).toHaveLength(3);
+  });
+
   it("create, edit and delete are recorded in the activity log with the person's name", async () => {
     const storeId = await createStore("A");
     const mom = await login("mom", MOM_PASSWORD);

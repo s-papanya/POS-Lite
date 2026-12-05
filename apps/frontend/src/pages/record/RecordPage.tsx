@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { Card, ErrorText, Loading, PageTitle, Segmented } from '../../components/ui'
 import { useCategories } from '../../features/categories/useCategories'
 import { QuickEntryForm } from '../../features/quickEntry/QuickEntryForm'
+import { BatchTransactionForm } from '../../features/transactions/BatchTransactionForm'
 import { TransactionForm } from '../../features/transactions/TransactionForm'
 
-type Mode = 'text' | 'form'
+type Mode = 'text' | 'form' | 'many'
+const MODES: Mode[] = ['text', 'form', 'many']
 const MODE_KEY = 'pos-lite:record-mode'
 
 function savedMode(): Mode {
   try {
-    return localStorage.getItem(MODE_KEY) === 'form' ? 'form' : 'text'
+    const saved = localStorage.getItem(MODE_KEY)
+    return MODES.find((m) => m === saved) ?? 'text'
   } catch {
     return 'text'
   }
@@ -36,7 +39,8 @@ export function RecordPage() {
         onChange={changeMode}
         options={[
           { value: 'text', label: 'พิมพ์ข้อความ' },
-          { value: 'form', label: 'กรอกทีละรายการ' },
+          { value: 'form', label: 'ทีละรายการ' },
+          { value: 'many', label: 'หลายรายการ' },
         ]}
       />
       {mode === 'text' ? (
@@ -46,7 +50,15 @@ export function RecordPage() {
       ) : (
         <>
           <ErrorText message={error} />
-          <Card>{categories ? <TransactionForm categories={categories} /> : <Loading />}</Card>
+          <Card>
+            {!categories ? (
+              <Loading />
+            ) : mode === 'many' ? (
+              <BatchTransactionForm categories={categories} />
+            ) : (
+              <TransactionForm categories={categories} />
+            )}
+          </Card>
         </>
       )}
     </>

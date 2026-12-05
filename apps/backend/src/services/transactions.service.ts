@@ -1,6 +1,6 @@
 import * as transactionsRepository from "../repositories/transactions.repository";
 import type { Transaction, TransactionFilter, TransactionInput } from "../repositories/transactions.repository";
-import type { TransactionBody } from "../schemas/transactions.schema";
+import type { TransactionBatchBody, TransactionBody } from "../schemas/transactions.schema";
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
 import * as auditService from "./audit.service";
@@ -41,6 +41,31 @@ export async function create(body: TransactionBody, actor: AuthUser) {
     after: snapshot(transaction),
   });
   return transaction;
+}
+
+/** Several entries for one store and date (the "หลายรายการ" form); all are saved or none. */
+export async function createMany(body: TransactionBatchBody, actor: AuthUser) {
+  await storesService.requireExisting(body.storeId);
+  const inputs: TransactionInput[] = [];
+  for (const item of body.items) {
+    const category = await categoriesService.requireExisting(item.categoryId);
+    inputs.push({ ...item, storeId: body.storeId, date: body.date, kind: category.kind });
+  }
+  const ids = await transactionsRepository.createMany(inputs, actor.id);
+  const transactions: Transaction[] = [];
+  for (const id of ids) {
+    const transaction = await requireTransaction(id);
+    transactions.push(transaction);
+    await auditService.record(actor, {
+      action: "create",
+      entity: "transaction",
+      entityId: id,
+      storeId: transaction.storeId,
+      summary: summarize(transaction),
+      after: snapshot(transaction),
+    });
+  }
+  return transactions;
 }
 
 export async function update(id: number, body: TransactionBody, actor: AuthUser) {
