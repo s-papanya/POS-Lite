@@ -11,6 +11,9 @@ export interface ShoppingLine {
   packs: number
   /** Price of those packs. */
   cost: number
+  /** Amount bought (packs × pack size) and what is left after the planned batches. */
+  bought: number
+  leftover: number
 }
 
 export interface ShoppingGroup {
@@ -20,9 +23,20 @@ export interface ShoppingGroup {
   total: number
 }
 
+/** What the bought packs are enough for, scaling every planned recipe by the same factor. */
+export interface Capacity {
+  /** Bought ÷ needed of the ingredient that runs out first (≥ 1, as packs are rounded up). */
+  factor: number
+  /** The ingredient that runs out first. */
+  limit: Ingredient
+  recipes: { recipe: Recipe; plannedPieces: number; possiblePieces: number }[]
+}
+
 export interface ShoppingList {
   groups: ShoppingGroup[]
   total: number
+  /** Null when nothing is planned. */
+  capacity: Capacity | null
 }
 
 /** Whole packs that cover `needed`; a tiny rounding excess (1000.0000001 g) does not add a pack. */
@@ -45,7 +59,8 @@ export function shoppingList(plan: BakePlan, recipes: Recipe[], ingredients: Map
   for (const [id, amount] of needed) {
     const ingredient = ingredients.get(id)!
     const packs = packsFor(amount, Number(ingredient.packSize))
-    const line = { ingredient, needed: amount, packs, cost: packs * Number(ingredient.packPrice) }
+    const bought = packs * Number(ingredient.packSize)
+    const line = { ingredient, needed: amount, packs, cost: packs * Number(ingredient.packPrice), bought, leftover: bought - amount }
     const shop = ingredient.shop?.trim() || null
     byShop.set(shop, [...(byShop.get(shop) ?? []), line])
   }
@@ -57,5 +72,23 @@ export function shoppingList(plan: BakePlan, recipes: Recipe[], ingredients: Map
       total: lines.reduce((sum, l) => sum + l.cost, 0),
     }))
     .sort((a, b) => (a.shop === null ? 1 : b.shop === null ? -1 : a.shop.localeCompare(b.shop, 'th')))
-  return { groups, total: groups.reduce((sum, g) => sum + g.total, 0) }
+  return { groups, total: groups.reduce((sum, g) => sum + g.total, 0), capacity: capacityOf(plan, recipes, groups) }
+}
+
+function capacityOf(plan: BakePlan, recipes: Recipe[], groups: ShoppingGroup[]): Capacity | null {
+  let tightest: ShoppingLine | null = null
+  for (const line of groups.flatMap((g) => g.lines)) {
+    if (!tightest || line.bought / line.needed < tightest.bought / tightest.needed) tightest = line
+  }
+  if (!tightest) return null
+  const factor = tightest.bought / tightest.needed
+  const planned = recipes.filter((r) => (plan[r.id] ?? 0) > 0 && Number(r.yieldQty) > 0)
+  return {
+    factor,
+    limit: tightest.ingredient,
+    recipes: planned.map((recipe) => {
+      const plannedPieces = plan[recipe.id]! * Number(recipe.yieldQty)
+      return { recipe, plannedPieces, possiblePieces: Math.floor(plannedPieces * factor + 1e-9) }
+    }),
+  }
 }

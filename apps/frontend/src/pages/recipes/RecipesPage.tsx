@@ -4,7 +4,7 @@ import { useApi } from '../../hooks/useApi'
 import type { Ingredient, Recipe } from '../../types/api'
 import { Button, Card, ErrorText, Loading, PageTitle, Segmented } from '../../components/ui'
 import { useAuth } from '../../features/auth/authContext'
-import { byId, costPerUnit, costRatioTone, formatCost, recipeCost } from '../../features/recipes/costing'
+import { byId, costPerUnit, costRatioTone, formatCost, piecesPerPack, recipeCost } from '../../features/recipes/costing'
 import { IngredientForm } from '../../features/recipes/IngredientForm'
 import { RecipeForm } from '../../features/recipes/RecipeForm'
 import { ShoppingList } from '../../features/recipes/ShoppingList'
@@ -17,6 +17,8 @@ const toneClass = { good: 'bg-emerald-50 text-income', warn: 'bg-amber-50 text-a
 function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; ingredients: Map<number, Ingredient>; canEdit: boolean; onEdit: () => void }) {
   const [open, setOpen] = useState(false)
   const cost = recipeCost(recipe, ingredients)
+  const perPack = piecesPerPack(recipe, ingredients)
+  const piecesOf = new Map(perPack.lines.map((l) => [l.ingredient.id, l.pieces]))
   const unit = recipe.yieldUnit
   return (
     <li className="rounded-xl border border-stone-200">
@@ -48,10 +50,16 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
             <ul className="space-y-1">
               {[...cost.lines].sort((a, b) => b.cost - a.cost).map((l) => (
                 <li key={l.ingredient.id} className="flex justify-between gap-2">
-                  <span className="min-w-0 truncate">
-                    {l.ingredient.name}{' '}
-                    <span className="text-stone-500">
-                      {l.quantity.toLocaleString('th-TH')} {l.ingredient.unit}
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {l.ingredient.name}{' '}
+                      <span className="text-stone-500">
+                        {l.quantity.toLocaleString('th-TH')} {l.ingredient.unit}
+                      </span>
+                    </span>
+                    <span className="block text-xs text-stone-500">
+                      1 แพ็ก ({Number(l.ingredient.packSize).toLocaleString('th-TH')} {l.ingredient.unit}) พอทำ ~
+                      {(piecesOf.get(l.ingredient.id) ?? 0).toLocaleString('th-TH')} {unit}
                     </span>
                   </span>
                   <span className="shrink-0 tabular-nums">
@@ -63,6 +71,15 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
                 </li>
               ))}
             </ul>
+          )}
+          {perPack.limit && (
+            <p className="rounded-lg bg-stone-50 px-2 py-1.5 text-xs text-stone-600">
+              ซื้ออย่างละ 1 แพ็ก ทำได้ประมาณ{' '}
+              <span className="font-semibold text-stone-900">
+                {perPack.limit.pieces.toLocaleString('th-TH')} {unit}
+              </span>
+              {perPack.lines.length > 1 && ` · ${perPack.limit.ingredient.name}หมดก่อน`}
+            </p>
           )}
           <dl className="grid grid-cols-2 gap-1 border-t border-stone-100 pt-2">
             <dt className="text-stone-500">ต้นทุนต่อครั้ง</dt>

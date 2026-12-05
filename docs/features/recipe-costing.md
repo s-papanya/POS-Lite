@@ -2,6 +2,12 @@
 
 Settings → สูตรและต้นทุนขนม (page `/recipes`). Ingredient prices as bought (e.g. 1000 กรัม for 45 baht) and fixed recipes (ingredients per batch, pieces per batch, optional selling price). Shows the planned cost per batch and per piece, cost as % of the selling price, gross profit per piece, and which ingredients make up most of the cost. Changing an ingredient's price recalculates every recipe. Recipes are shared by all stores; everyone can view them, admins edit them. Comparing the recipe with what baking really used is planned next.
 
+## How far one pack goes
+
+An open recipe card shows, under each ingredient, how many pieces one pack of it is enough for
+(`1 แพ็ก (227 กรัม) พอทำ ~45 ชิ้น`), and a summary: buying one pack of everything makes about N pieces, and
+which ingredient runs out first. Pieces are rounded down and assume the recipe scales evenly.
+
 ## Photos, brand and shop
 
 Each ingredient can have a photo of the exact product to buy, its brand and the shop it comes from, so the
@@ -14,7 +20,9 @@ app shrinks it (WebP, at most 1600 px, usually 100–400 KB) and uploads it righ
 Tab `ต้องซื้อ`: choose how many batches of each recipe to make. The list adds up what the batches use, rounds
 each ingredient up to whole packs (`ซื้อ 2 × 1,000 กรัม`, `ใช้ 1,200 กรัม`), prices them at the recorded pack
 price and groups them by shop (ingredients without a shop last), with the photo and brand. Items can be ticked
-off while shopping. The plan and the ticks are kept on that phone only (browser storage) until `เริ่มรายการใหม่`.
+off while shopping. Each line shows what is left after the planned batches (`ใช้ 1,200 กรัม · เหลือ 800 กรัม`),
+and a box at the top says how many pieces the bought packs are really enough for (`คุกกี้ 90 ชิ้น (ตั้งใจทำ 60)`)
+and which ingredient runs out first; with several recipes, all are scaled by the same factor. The plan and the ticks are kept on that phone only (browser storage) until `เริ่มรายการใหม่`.
 It does not yet subtract what the store already has in stock.
 
 ## Uploaded files

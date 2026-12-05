@@ -89,6 +89,23 @@ export function ShoppingList({ recipes, ingredients }: { recipes: Recipe[]; ingr
               ประมาณ <span className="font-semibold text-stone-900 tabular-nums">฿{formatMoney(list.total)}</span>
             </span>
           </div>
+          {list.capacity && (
+            <div className="rounded-xl bg-brand-soft/30 px-3 py-2 text-sm">
+              <p className="text-stone-600">ของที่ซื้อพอทำได้ประมาณ</p>
+              <ul>
+                {list.capacity.recipes.map(({ recipe, plannedPieces, possiblePieces }) => (
+                  <li key={recipe.id}>
+                    {recipe.name}{' '}
+                    <span className="font-semibold tabular-nums">
+                      {number(possiblePieces)} {recipe.yieldUnit}
+                    </span>
+                    <span className="text-xs text-stone-500"> (ตั้งใจทำ {number(plannedPieces)})</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-stone-500">{list.capacity.limit.name}หมดก่อน · ของอื่นจะเหลือ</p>
+            </div>
+          )}
           {list.groups.map((g) => (
             <section key={g.shop ?? ''} className="space-y-2">
               <h3 className="flex justify-between border-b border-stone-200 pb-1 text-sm font-medium text-stone-600">
@@ -96,7 +113,7 @@ export function ShoppingList({ recipes, ingredients }: { recipes: Recipe[]; ingr
                 <span className="tabular-nums">฿{formatMoney(g.total)}</span>
               </h3>
               <ul className="space-y-2">
-                {g.lines.map(({ ingredient: i, needed, packs, cost }) => {
+                {g.lines.map(({ ingredient: i, needed, packs, cost, leftover }) => {
                   const done = bought.includes(i.id)
                   return (
                     <li key={i.id} className={`flex items-center gap-3 ${done ? 'opacity-50' : ''}`}>
@@ -112,6 +129,7 @@ export function ShoppingList({ recipes, ingredients }: { recipes: Recipe[]; ingr
                         </span>
                         <span className="block text-xs text-stone-500">
                           ใช้ {number(needed)} {i.unit}
+                          {leftover > 1e-9 ? ` · เหลือ ${number(leftover)} ${i.unit}` : ''}
                           {i.note ? ` · ${i.note}` : ''}
                         </span>
                       </span>

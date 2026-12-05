@@ -23,7 +23,7 @@ describe('shopping list', () => {
   it('adds up every planned batch and rounds each ingredient up to whole packs', () => {
     const list = shoppingList({ 1: 3, 2: 2 }, [brownie, cake], map)
     const line = (id: number) => list.groups.flatMap((g) => g.lines).find((l) => l.ingredient.id === id)!
-    expect(line(1)).toMatchObject({ needed: 150 * 3 + 400 * 2, packs: 2, cost: 90 }) // 1250 g → 2 × 1 kg
+    expect(line(1)).toMatchObject({ needed: 150 * 3 + 400 * 2, packs: 2, cost: 90, bought: 2000, leftover: 750 }) // 1250 g → 2 × 1 kg
     expect(line(2)).toMatchObject({ needed: 340.5, packs: 2, cost: 191 })
     expect(line(3)).toMatchObject({ needed: 24, packs: 1, cost: 120 })
     expect(line(4)).toMatchObject({ needed: 180, packs: 1, cost: 180 })
@@ -35,12 +35,30 @@ describe('shopping list', () => {
     expect(list.groups.map((g) => g.shop)).toEqual(['แม็คโคร', 'ร้านเบเกอรี่', null]) // Thai order: ม before ร
     expect(list.groups[0]!.lines.map((l) => l.ingredient.name)).toEqual(['เนยสด', 'แป้งเค้ก'])
     expect(list.groups[0]!.total).toBe(45 + 95.5)
-    expect(shoppingList({}, [brownie, cake], map)).toEqual({ groups: [], total: 0 })
+    expect(shoppingList({}, [brownie, cake], map)).toEqual({ groups: [], total: 0, capacity: null })
   })
 
   it('does not add a pack for a rounding excess', () => {
     expect(packsFor(1000.0000000001, 1000)).toBe(1)
     expect(packsFor(1000.01, 1000)).toBe(2)
     expect(packsFor(0.5, 1000)).toBe(1)
+  })
+})
+
+describe('what the bought packs make', () => {
+  it('scales the plan by the ingredient that runs out first', () => {
+    // ไข่ 24 of 30 bought is the tightest (×1.25), before เนย 454/340.5 (×1.33) and แป้ง 2000/1250 (×1.6).
+    const list = shoppingList({ 1: 3, 2: 2 }, [brownie, cake], map)
+    const c = list.capacity!
+    expect(c.limit.id).toBe(3)
+    expect(c.factor).toBe(1.25)
+    expect(c.recipes.map((r) => [r.recipe.id, r.plannedPieces, r.possiblePieces])).toEqual([[1, 36, 45], [2, 24, 30]])
+  })
+
+  it('equals the plan when the packs are used up exactly', () => {
+    const exact = recipe(3, [[1, '500']])
+    const c = shoppingList({ 3: 2 }, [exact], map).capacity!
+    expect(c.factor).toBe(1)
+    expect(c.recipes[0]).toMatchObject({ plannedPieces: 24, possiblePieces: 24 })
   })
 })

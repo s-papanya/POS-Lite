@@ -79,7 +79,15 @@ v.run('recipe-shopping', async ({ page, step, shot, sql, login, nav }) => {
   await page.getByLabel('วัตถุดิบ', { exact: true }).nth(1).selectOption(butterId);
   await page.getByLabel('ปริมาณ').nth(1).fill('100');
   await page.getByRole('button', { name: 'บันทึกสูตร' }).click();
-  await page.getByRole('button', { name: new RegExp(cake) }).waitFor();
+  await page.getByRole('button', { name: new RegExp(cake) }).click();
+
+  // One pack each: แป้ง 1000/400 = 2.5 batches = 50 ชิ้น, เนย 227/100 = 2.27 batches = 45 ชิ้น → เนย runs out first.
+  const card = page.locator('li', { has: page.getByRole('button', { name: new RegExp(cake) }) });
+  await card.getByText('1 แพ็ก (1,000 กรัม) พอทำ ~50 ชิ้น').waitFor();
+  await card.getByText('1 แพ็ก (227 กรัม) พอทำ ~45 ชิ้น').waitFor();
+  await card.getByText(`ซื้ออย่างละ 1 แพ็ก ทำได้ประมาณ 45 ชิ้น · ${butter}หมดก่อน`).waitFor();
+  step('recipe card: แป้ง 1 แพ็ก ~50 ชิ้น, เนย ~45 ชิ้น, one pack each → ~45 ชิ้น, เนย runs out first');
+  await shot('recipe-per-pack');
 
   // Shopping list: 3 batches → แป้ง 1200 g = 2 × 1000 g (90฿), เนย 300 g = 2 × 227 g (191฿).
   await page.getByRole('button', { name: 'ต้องซื้อ', exact: true }).click();
@@ -90,10 +98,15 @@ v.run('recipe-shopping', async ({ page, step, shot, sql, login, nav }) => {
   const makro = list.locator('section', { has: page.getByRole('heading', { name: /^แม็คโคร/ }) });
   await makro.getByText(flour).waitFor();
   await makro.getByText('ซื้อ 2 × 1,000 กรัม').waitFor();
-  await makro.getByText('ใช้ 1,200 กรัม').waitFor();
-  const bakery = list.locator('section', { has: page.getByRole('heading', { name: /^ร้านเบเกอรี่/ }) });
+    const bakery = list.locator('section', { has: page.getByRole('heading', { name: /^ร้านเบเกอรี่/ }) });
   await bakery.getByText('ซื้อ 2 × 227 กรัม').waitFor();
-  await bakery.getByText('ใช้ 300 กรัม').waitFor();
+  await bakery.getByText('ใช้ 300 กรัม · เหลือ 154 กรัม').waitFor();
+  await makro.getByText('ใช้ 1,200 กรัม · เหลือ 800 กรัม').waitFor();
+  // Bought แป้ง 2000/1200 (×1.67), เนย 454/300 (×1.51) → 60 × 1.513 = 90 ชิ้น, เนย first.
+  await list.getByText('ของที่ซื้อพอทำได้ประมาณ').waitFor();
+  await list.getByRole('listitem').filter({ hasText: '90 ชิ้น' }).filter({ hasText: '(ตั้งใจทำ 60)' }).waitFor();
+  await list.getByText(`${butter}หมดก่อน · ของอื่นจะเหลือ`).waitFor();
+  step('shopping: เหลือ แป้ง 800 / เนย 154 กรัม; bought packs make ~90 ชิ้น (planned 60), เนย first');
   // Other journeys' recipes are not planned, so the total is exactly this recipe's packs.
   await list.getByText('฿281', { exact: true }).waitFor();
   const img = makro.getByRole('img', { name: flour });
