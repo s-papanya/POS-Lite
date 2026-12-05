@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../services/api'
-import type { Ingredient } from '../../types/api'
+import type { Ingredient, Media } from '../../types/api'
 import { Button, ErrorText, Label } from '../../components/ui'
+import { PhotoPicker } from '../media/PhotoPicker'
 import { costPerUnit, formatCost } from './costing'
 
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/
@@ -23,6 +24,10 @@ export function IngredientForm({ initial, onDone, onCancel }: Props) {
   const [unit, setUnit] = useState(initial?.unit ?? 'กรัม')
   const [packPrice, setPackPrice] = useState(initial ? String(Number(initial.packPrice)) : '')
   const [note, setNote] = useState(initial?.note ?? '')
+  const [brand, setBrand] = useState(initial?.brand ?? '')
+  const [shop, setShop] = useState(initial?.shop ?? '')
+  const [photo, setPhoto] = useState<Media | null>(initial?.photo ?? null)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -36,7 +41,16 @@ export function IngredientForm({ initial, onDone, onCancel }: Props) {
     if (!name.trim()) return setError('กรุณากรอกชื่อวัตถุดิบ')
     if (!unit.trim()) return setError('กรุณากรอกหน่วย')
     if (!valid) return setError('กรุณากรอกขนาดและราคาที่ซื้อให้ถูกต้อง')
-    const body = { name: name.trim(), unit: unit.trim(), packSize: size, packPrice: price, note: note.trim() || null }
+    const body = {
+      name: name.trim(),
+      unit: unit.trim(),
+      packSize: size,
+      packPrice: price,
+      note: note.trim() || null,
+      brand: brand.trim() || null,
+      shop: shop.trim() || null,
+      photoId: photo?.id ?? null,
+    }
     setBusy(true)
     try {
       const { ingredient } = initial
@@ -97,13 +111,22 @@ export function IngredientForm({ initial, onDone, onCancel }: Props) {
             : 'เช่น แป้ง 1 กก. ใส่ 1000 กรัม ราคา 45 บาท · นม 1 ลิตร ใส่ 1000 มล. ราคา 52 บาท · ไข่ 1 แผง ใส่ 30 ฟอง ราคา 120 บาท'}
         </p>
       </div>
+      <PhotoPicker label="รูปสินค้าที่ซื้อ (ไม่บังคับ)" value={photo} onChange={setPhoto} onBusyChange={setUploading} />
+      <div className="grid grid-cols-2 gap-2">
+        <Label text="ยี่ห้อ">
+          <input className="field" value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={100} placeholder="เช่น บัวแดง" />
+        </Label>
+        <Label text="ซื้อที่ร้าน">
+          <input className="field" value={shop} onChange={(e) => setShop(e.target.value)} maxLength={100} placeholder="เช่น แม็คโคร" />
+        </Label>
+      </div>
       <Label text="หมายเหตุ (ไม่บังคับ)">
-        <input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="เช่น ยี่ห้อ / ร้านที่ซื้อ" />
+        <input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="เช่น เลือกถุงสีแดง ไม่ใช่สีน้ำเงิน" />
       </Label>
       <ErrorText message={error} />
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1" disabled={busy}>
-          {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+        <Button type="submit" className="flex-1" disabled={busy || uploading}>
+          {busy ? 'กำลังบันทึก…' : uploading ? 'รออัปโหลดรูป…' : 'บันทึก'}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
           ยกเลิก

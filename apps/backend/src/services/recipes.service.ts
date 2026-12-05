@@ -1,14 +1,23 @@
 import * as recipesRepository from "../repositories/recipes.repository";
-import type { IngredientInput, RecipeInput } from "../repositories/recipes.repository";
+import type { Ingredient as IngredientRow, IngredientInput, RecipeInput } from "../repositories/recipes.repository";
 import { HttpError, notFound } from "../helpers/httpError";
+import * as mediaService from "./media.service";
 
-export const listIngredients = recipesRepository.listIngredients;
+/** An ingredient with its photo's address instead of the storage key. */
+export type Ingredient = Omit<IngredientRow, "photo"> & { photo: mediaService.Media | null };
+
+const withPhotoUrl = (i: IngredientRow): Ingredient => ({ ...i, photo: i.photo && mediaService.toMedia(i.photo) });
+
+export async function listIngredients() {
+  return (await recipesRepository.listIngredients()).map(withPhotoUrl);
+}
+
 export const listRecipes = recipesRepository.listRecipes;
 
 export async function requireIngredient(id: number) {
   const ingredient = await recipesRepository.findIngredient(id);
   if (!ingredient) throw notFound("Ingredient");
-  return ingredient;
+  return withPhotoUrl(ingredient);
 }
 
 export async function requireRecipe(id: number) {
@@ -18,10 +27,12 @@ export async function requireRecipe(id: number) {
 }
 
 export async function createIngredient(input: IngredientInput) {
+  await mediaService.requireImage(input.photoId);
   return requireIngredient(await recipesRepository.createIngredient(input));
 }
 
 export async function updateIngredient(id: number, input: IngredientInput) {
+  await mediaService.requireImage(input.photoId);
   if (!(await recipesRepository.updateIngredient(id, input))) throw notFound("Ingredient");
   return requireIngredient(id);
 }
