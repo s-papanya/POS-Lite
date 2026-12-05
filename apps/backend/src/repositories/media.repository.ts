@@ -11,7 +11,12 @@ export interface MediaRow {
 const COLUMNS = `id, kind, storage_key AS key, content_type AS "contentType", size_bytes AS "sizeBytes"`;
 
 /** Every column that can point at a media row. The clean-up keeps a file while any of them does. */
-const REFERENCES = [["ingredients", "photo_id"]] as const;
+const REFERENCES = [
+  ["ingredients", "photo_id"],
+  ["recipes", "photo_id"],
+  ["recipes", "video_id"],
+  ["recipe_steps", "photo_id"],
+] as const;
 
 export async function create(row: MediaRow & { createdBy: number }): Promise<void> {
   await pool.query(

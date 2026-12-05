@@ -39,6 +39,13 @@ export async function requireImage(id: string | null): Promise<void> {
   if (!row || row.kind !== "image") throw new HttpError(400, "Unknown photo");
 }
 
+/** A `videoId` from a request must name an uploaded video. */
+export async function requireVideo(id: string | null): Promise<void> {
+  if (id === null) return;
+  const row = await mediaRepository.find(id);
+  if (!row || row.kind !== "video") throw new HttpError(400, "Unknown video");
+}
+
 /**
  * Deletes files nothing refers to, a day after upload: abandoned uploads, replaced photos, photos of
  * deleted ingredients. Runs with the hourly scheduled tasks.

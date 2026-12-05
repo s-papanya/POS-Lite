@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../services/api'
-import type { Ingredient, Recipe } from '../../types/api'
+import type { Ingredient, Media, Recipe } from '../../types/api'
 import { Button, ErrorText, Label } from '../../components/ui'
 import { formatPercent } from '../../utils/format'
 import { byId, costPerUnit, formatCost, recipeCost } from './costing'
+import { PhotoPicker } from '../media/PhotoPicker'
+import { VideoField, type VideoValue } from '../media/VideoField'
+import { youtubeId } from '../media/youtube'
+import { StepsEditor } from './StepsEditor'
+import { newStep, type StepDraft } from './steps'
 
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/
 const PRICE = /^\d{1,10}(\.\d{1,2})?$/
@@ -34,6 +39,18 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
     const existing = (initial?.items ?? []).map((i) => ({ key: nextKey++, ingredientId: i.ingredientId, quantity: String(Number(i.quantity)) }))
     return existing.length ? existing : [{ key: nextKey++, ingredientId: '', quantity: '' }]
   })
+  const [photo, setPhoto] = useState<Media | null>(initial?.photo ?? null)
+  const [steps, setSteps] = useState<StepDraft[]>(() => (initial?.steps ?? []).map((st) => newStep(st)))
+  const [video, setVideo] = useState<VideoValue>(() =>
+    initial?.video?.type === 'youtube'
+      ? { mode: 'youtube', url: `https://youtu.be/${initial.video.youtubeId}` }
+      : initial?.video
+        ? { mode: 'file', media: { id: initial.video.id, url: initial.video.url } }
+        : { mode: 'none' },
+  )
+  // Photos and clips upload while the form is open; saving waits for all of them.
+  const [uploads, setUploads] = useState(0)
+  const trackUpload = (busy: boolean) => setUploads((n) => n + (busy ? 1 : -1))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -64,7 +81,21 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
       if (r.ingredientId === '') return setError('กรุณาเลือกวัตถุดิบให้ครบทุกแถว')
       if (!QUANTITY.test(q) || Number(q) <= 0) return setError(`กรุณากรอกปริมาณของ "${map.get(r.ingredientId)?.name}" ให้ถูกต้อง`)
     }
+    const ingredientIds = new Set(filled.map((r) => r.ingredientId as number))
+    const writtenSteps = steps.filter((st) => st.instruction.trim() || st.photo || st.ingredientIds.length)
+    const blank = writtenSteps.findIndex((st) => !st.instruction.trim())
+    if (blank >= 0) return setError(`กรุณาเขียนวิธีทำขั้นที่ ${steps.indexOf(writtenSteps[blank]!) + 1}`)
+    if (video.mode === 'youtube' && !youtubeId(video.url)) return setError('ลิงก์วิดีโอไม่ใช่ลิงก์ YouTube')
     const body = {
+      photoId: photo?.id ?? null,
+      steps: writtenSteps.map((st) => ({
+        instruction: st.instruction.trim(),
+        photoId: st.photo?.id ?? null,
+        // An ingredient taken out of the recipe drops out of its steps too.
+        ingredientIds: st.ingredientIds.filter((id) => ingredientIds.has(id)),
+      })),
+      youtubeUrl: video.mode === 'youtube' ? video.url.trim() : null,
+      videoId: video.mode === 'file' ? (video.media?.id ?? null) : null,
       name: name.trim(),
       yieldQty: y,
       yieldUnit: yieldUnit.trim() || 'ชิ้น',
@@ -100,6 +131,7 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
       <Label text="ชื่อขนม">
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="เช่น บราวนี่" />
       </Label>
+      <PhotoPicker label="รูปขนม (ไม่บังคับ)" value={photo} onChange={setPhoto} onBusyChange={trackUpload} />
       <div className="grid grid-cols-2 gap-3">
         <Label text="ทำ 1 ครั้งได้">
           <div className="flex gap-1">
@@ -192,13 +224,21 @@ export function RecipeForm({ ingredients, initial, onDone, onCancel }: Props) {
         )}
       </dl>
 
+      <StepsEditor
+        steps={steps}
+        onChange={setSteps}
+        available={rows.flatMap((r) => (r.ingredientId === '' ? [] : (map.get(r.ingredientId) ?? [])))}
+        onBusyChange={trackUpload}
+      />
+      <VideoField value={video} onChange={setVideo} onBusyChange={trackUpload} />
+
       <Label text="หมายเหตุ (ไม่บังคับ)">
         <input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="เช่น อบ 170° 25 นาที" />
       </Label>
       <ErrorText message={error} />
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1" disabled={busy}>
-          {busy ? 'กำลังบันทึก…' : 'บันทึกสูตร'}
+        <Button type="submit" className="flex-1" disabled={busy || uploads > 0}>
+          {busy ? 'กำลังบันทึก…' : uploads > 0 ? 'รออัปโหลด…' : 'บันทึกสูตร'}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
           ยกเลิก

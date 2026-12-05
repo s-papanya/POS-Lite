@@ -24,6 +24,28 @@ export const mediaIdParam = z.object({ id: z.uuid() });
 /** `<uuid>.<ext>`: the only names stored files have. */
 export const mediaKeyParam = z.object({ key: z.string().regex(/^[0-9a-f-]{36}\.(webp|jpg|png|mp4|mov)$/) });
 
+/**
+ * The 11-character video id of a YouTube link, or null if it is not one. Accepts youtu.be/ID and
+ * youtube.com/watch?v=ID, /shorts/ID, /embed/ID, /live/ID (www., m. and music. too).
+ */
+export function youtubeId(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|m|music)\./, "");
+  const parts = url.pathname.split("/").filter(Boolean);
+  let id: string | null | undefined = null;
+  if (host === "youtu.be") id = parts[0];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (parts[0] === "watch") id = url.searchParams.get("v");
+    else if (["shorts", "embed", "live", "v"].includes(parts[0] ?? "")) id = parts[1];
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
 /** Optional reference to an uploaded file in a request body. */
 export const mediaRef = z
   .uuid()

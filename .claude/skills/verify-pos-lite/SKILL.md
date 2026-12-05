@@ -11,7 +11,7 @@ All paths below are relative to the repo root. Helpers:
 
 - `.claude/skills/verify-pos-lite/scripts/verify.sh` — `up`, `doctor`, `down`, `env`
 - `.claude/skills/verify-pos-lite/scripts/lib.cjs` — Playwright harness (login, store selector, nav, screenshots, API log, read-only SQL)
-- `.claude/skills/verify-pos-lite/scripts/journeys/*.cjs` — one runnable journey per feature in the map (quick-entry, record-entry, pending-review, fixed-costs, reports, auth-roles, recipe-costing, recipe-shopping, history-search, line-notifications, store-closures); copy one to write a new journey
+- `.claude/skills/verify-pos-lite/scripts/journeys/*.cjs` — one runnable journey per feature in the map (quick-entry, record-entry, pending-review, fixed-costs, reports, auth-roles, recipe-costing, recipe-shopping, recipe-steps, history-search, line-notifications, store-closures); copy one to write a new journey
 - `.claude/skills/verify-pos-lite/scripts/run-all.sh` — runs every journey (or the named ones) and prints a PASS/FAIL summary
 - `.claude/skills/verify-pos-lite/features/` — the feature map (what to prove and how). Read `features/README.md` before driving.
 

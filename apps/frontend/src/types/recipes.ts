@@ -33,4 +33,18 @@ export interface Recipe {
   note: string | null
   updatedAt: string
   items: RecipeItem[]
+  /** Photo of the finished product. */
+  photo: Media | null
+  video: RecipeVideo | null
+  steps: RecipeStep[]
+}
+
+/** A YouTube video (shown with youtube-nocookie) or a clip uploaded in the app. */
+export type RecipeVideo = { type: 'youtube'; youtubeId: string } | ({ type: 'file' } & Media)
+
+export interface RecipeStep {
+  instruction: string
+  photo: Media | null
+  /** Ingredients of the recipe this step uses (their amounts come from the recipe's items). */
+  ingredientIds: number[]
 }

@@ -1,5 +1,10 @@
 import * as recipesRepository from "../repositories/recipes.repository";
-import type { Ingredient as IngredientRow, IngredientInput, RecipeInput } from "../repositories/recipes.repository";
+import type {
+  Ingredient as IngredientRow,
+  IngredientInput,
+  Recipe as RecipeRow,
+  RecipeInput,
+} from "../repositories/recipes.repository";
 import { HttpError, notFound } from "../helpers/httpError";
 import * as mediaService from "./media.service";
 
@@ -12,7 +17,34 @@ export async function listIngredients() {
   return (await recipesRepository.listIngredients()).map(withPhotoUrl);
 }
 
-export const listRecipes = recipesRepository.listRecipes;
+/** A recipe with file URLs; `video` is a YouTube id or an uploaded clip. */
+export type Recipe = Omit<RecipeRow, "photo" | "video" | "videoYoutubeId" | "steps"> & {
+  photo: mediaService.Media | null;
+  video: { type: "youtube"; youtubeId: string } | ({ type: "file" } & mediaService.Media) | null;
+  steps: { instruction: string; photo: mediaService.Media | null; ingredientIds: number[] }[];
+};
+
+function withMediaUrls({ photo, video, videoYoutubeId, steps, ...r }: RecipeRow): Recipe {
+  return {
+    ...r,
+    photo: photo && mediaService.toMedia(photo),
+    video: videoYoutubeId
+      ? { type: "youtube", youtubeId: videoYoutubeId }
+      : video && { type: "file", ...mediaService.toMedia(video) },
+    steps: steps.map((s) => ({ ...s, photo: s.photo && mediaService.toMedia(s.photo) })),
+  };
+}
+
+export async function listRecipes() {
+  return (await recipesRepository.listRecipes()).map(withMediaUrls);
+}
+
+/** Every photo must be an uploaded image and the video an uploaded video. */
+async function checkRecipeMedia(input: RecipeInput) {
+  await mediaService.requireImage(input.photoId);
+  for (const step of input.steps) await mediaService.requireImage(step.photoId);
+  await mediaService.requireVideo(input.videoId);
+}
 
 export async function requireIngredient(id: number) {
   const ingredient = await recipesRepository.findIngredient(id);
@@ -23,7 +55,7 @@ export async function requireIngredient(id: number) {
 export async function requireRecipe(id: number) {
   const recipe = await recipesRepository.findRecipe(id);
   if (!recipe) throw notFound("Recipe");
-  return recipe;
+  return withMediaUrls(recipe);
 }
 
 export async function createIngredient(input: IngredientInput) {
@@ -45,10 +77,12 @@ export async function deleteIngredient(id: number) {
 }
 
 export async function createRecipe(input: RecipeInput) {
+  await checkRecipeMedia(input);
   return requireRecipe(await recipesRepository.createRecipe(input));
 }
 
 export async function updateRecipe(id: number, input: RecipeInput) {
+  await checkRecipeMedia(input);
   if (!(await recipesRepository.updateRecipe(id, input))) throw notFound("Recipe");
   return requireRecipe(id);
 }
