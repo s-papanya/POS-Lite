@@ -239,7 +239,19 @@ data "aws_iam_policy_document" "deploy" {
       "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
       "iam:ListInstanceProfilesForRole",
     ]
-    resources = ["arn:aws:iam::${local.account_id}:role/${local.prefix}-api"]
+    resources = [
+      "arn:aws:iam::${local.account_id}:role/${local.prefix}-api",
+      "arn:aws:iam::${local.account_id}:role/${local.prefix}-scheduler",
+    ]
+  }
+  # Hourly timer that calls the API (daily LINE summary), see infra/terraform/schedule.tf.
+  statement {
+    sid = "Scheduler"
+    actions = [
+      "scheduler:GetSchedule", "scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule",
+      "scheduler:TagResource", "scheduler:UntagResource", "scheduler:ListTagsForResource",
+    ]
+    resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.prefix}-*"]
   }
   statement {
     sid       = "Logs"

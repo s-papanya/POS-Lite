@@ -6,6 +6,8 @@ import { app } from "../src/app";
 
 export interface Api {
   call: (method: string, path: string, body?: unknown, cookie?: string) => Promise<{ status: number; headers: Headers; json: any }>;
+  /** Sends `body` exactly as given (e.g. a signed webhook payload). */
+  callRaw: (method: string, path: string, body: string, headers: Record<string, string>) => Promise<{ status: number; json: any }>;
   login: (username: string, password: string) => Promise<string>;
   close: () => Promise<void>;
 }
@@ -28,6 +30,12 @@ export async function startApi(): Promise<Api> {
     return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
   };
 
+  const callRaw: Api["callRaw"] = async (method, path, body, headers) => {
+    const res = await fetch(base + path, { method, headers, body });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : null };
+  };
+
   const login: Api["login"] = async (username, password) => {
     const res = await call("POST", "/auth/login", { username, password });
     expect(res.status).toBe(200);
@@ -35,5 +43,5 @@ export async function startApi(): Promise<Api> {
   };
 
   const close = () => new Promise<void>((resolve) => server.close(() => resolve()));
-  return { call, login, close };
+  return { call, callRaw, login, close };
 }

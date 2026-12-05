@@ -10,6 +10,7 @@ data "aws_cloudfront_cache_policy" "optimized" {
 
 # Forward what the API needs, but not the Host header (a function URL only accepts its own host).
 # CloudFront-Viewer-Address gives the app the real client IP for login rate limiting.
+# X-Line-Signature lets the app check that LINE webhook calls really come from LINE.
 resource "aws_cloudfront_origin_request_policy" "api" {
   name = "${var.project_name}-api"
 
@@ -22,7 +23,7 @@ resource "aws_cloudfront_origin_request_policy" "api" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["Accept", "Content-Type", "User-Agent", "CloudFront-Viewer-Address"]
+      items = ["Accept", "Content-Type", "User-Agent", "CloudFront-Viewer-Address", "X-Line-Signature"]
     }
   }
 }

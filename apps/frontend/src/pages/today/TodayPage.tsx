@@ -7,6 +7,7 @@ import { Card, ErrorText, Loading, Stepper } from '../../components/ui'
 import { SummaryCards } from '../../features/reports/SummaryCards'
 import { TransactionList } from '../../features/transactions/TransactionList'
 import { useStores } from '../../features/stores/storesContext'
+import { StoreDayStatus } from '../../features/stores/StoreDayStatus'
 import { useAuth } from '../../features/auth/authContext'
 import { addDays, formatDate, formatMoney, todayISO } from '../../utils/format'
 
@@ -77,6 +78,7 @@ export function TodayPage() {
           <span className="font-medium">ตรวจ →</span>
         </Link>
       )}
+      <StoreDayStatus date={date} />
       <ErrorText message={error} />
       {loading && !data && <Loading />}
       {data && (

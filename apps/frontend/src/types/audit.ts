@@ -1,6 +1,6 @@
 export type AuditAction = 'create' | 'update' | 'delete'
 
-export type AuditEntity = 'transaction' | 'fixed_cost' | 'store' | 'category' | 'user'
+export type AuditEntity = 'transaction' | 'fixed_cost' | 'store' | 'category' | 'user' | 'ingredient' | 'recipe' | 'line'
 
 export interface AuditLog {
   id: string

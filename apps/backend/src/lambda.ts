@@ -34,6 +34,12 @@ async function init(): Promise<ExpressHandler> {
 
 let ready: Promise<ExpressHandler> | undefined;
 
+/** The payload EventBridge Scheduler sends every hour (infra/terraform/schedule.tf). */
+export const SCHEDULED_TASKS_EVENT = { task: "scheduled-tasks" } as const;
+
+const isScheduledEvent = (event: unknown) =>
+  typeof event === "object" && event !== null && (event as { task?: unknown }).task === SCHEDULED_TASKS_EVENT.task;
+
 export async function handler(event: unknown, context: unknown): Promise<FunctionUrlResult> {
   // Retry initialisation on the next request if it failed (e.g. a transient SSM error).
   ready ??= init().catch((err: unknown) => {
@@ -41,6 +47,17 @@ export async function handler(event: unknown, context: unknown): Promise<Functio
     throw err;
   });
   const expressHandler = await ready;
+
+  // Not an HTTP request: the hourly timer for the daily LINE summary. Only callers with IAM
+  // permission to invoke the function directly (the scheduler) can send this; the public
+  // function URL always delivers HTTP events.
+  if (isScheduledEvent(event)) {
+    const { runScheduledTasks } = await import("./services/line.service.js");
+    const result = await runScheduledTasks();
+    console.log("scheduled tasks", JSON.stringify(result));
+    return { statusCode: 200, body: JSON.stringify(result) };
+  }
+
   const result = (await expressHandler(event as never, context as never)) as FunctionUrlResult;
 
   // Function URLs (payload v2) return cookies through the `cookies` array. serverless-http leaves

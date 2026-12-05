@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDate, money, optionalText } from "./common.schema";
+import { checkDateRange, dateRangeFields, isoDate, money, optionalText } from "./common.schema";
 
 const shortText = (max: number) =>
   z
@@ -38,3 +38,24 @@ export const transactionBody = z.object({
 });
 
 export type TransactionBody = z.infer<typeof transactionBody>;
+
+/**
+ * GET /transactions: a date range plus optional search and filters.
+ * `q` matches words in the note, category, supplier, channel, unit, store and who recorded it
+ * (every word must match somewhere); a number in `q` also matches an exact amount.
+ * `categoryId` of a main category includes its subcategories.
+ */
+export const transactionListQuery = checkDateRange(
+  z.object({
+    ...dateRangeFields,
+    q: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .transform((v) => v || undefined),
+    kind: z.enum(["income", "expense"]).optional(),
+    categoryId: z.coerce.number().int().positive().optional(),
+    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  }),
+);

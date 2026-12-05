@@ -16,7 +16,7 @@ Money is stored as `NUMERIC(12,2)`, sent over the API as decimal strings, and su
 ```text
 infra/
 ├── bootstrap/             # one-time: Terraform state bucket + GitHub OIDC deploy role
-├── terraform/             # Lambda, S3, CloudFront (applied by .github/workflows/deploy.yml)
+├── terraform/             # Lambda, S3, CloudFront, hourly scheduler (applied by .github/workflows/deploy.yml)
 └── cloudfront/            # CloudFront Function (SPA routing)
 deploy/                    # Docker Compose stack for a single server (Lightsail)
 apps/

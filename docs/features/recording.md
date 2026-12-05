@@ -12,7 +12,7 @@ Optional, under "รายละเอียดเพิ่มเติม": exp
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, POST · GET, PUT, DELETE `/:id` | `/transactions` | List (`?from&to[&storeId]`), create, read, update, delete |
+| GET, POST · GET, PUT, DELETE `/:id` | `/transactions` | List (`?from&to[&storeId]`, plus search filters, see [History](today-and-history.md)), create, read, update, delete |
 | GET | `/transactions/suggestions` | Recently used suppliers, units and channels |
 
 Omitting `storeId` combines all stores.
