@@ -108,15 +108,35 @@ const values = (i: TransactionInput) => [
   i.quantity, i.unit, i.unitPrice, i.supplier, i.channel, i.customerCount, i.paymentMethod,
 ];
 
+const INSERT = `
+  INSERT INTO transactions (store_id, date, kind, category_id, amount, note, quantity, unit,
+                            unit_price, supplier, channel, customer_count, payment_method,
+                            created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`;
+
 export async function create(input: TransactionInput, userId: number): Promise<number> {
-  const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO transactions (store_id, date, kind, category_id, amount, note, quantity, unit,
-                               unit_price, supplier, channel, customer_count, payment_method,
-                               created_by)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
-    [...values(input), userId],
-  );
+  const { rows } = await pool.query<{ id: number }>(INSERT, [...values(input), userId]);
   return rows[0]!.id;
+}
+
+/** Inserts several entries in one database transaction: all are saved or none. Returns ids in order. */
+export async function createMany(inputs: TransactionInput[], userId: number): Promise<number[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ids: number[] = [];
+    for (const input of inputs) {
+      const { rows } = await client.query<{ id: number }>(INSERT, [...values(input), userId]);
+      ids.push(rows[0]!.id);
+    }
+    await client.query("COMMIT");
+    return ids;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function update(id: number, input: TransactionInput, userId: number): Promise<boolean> {

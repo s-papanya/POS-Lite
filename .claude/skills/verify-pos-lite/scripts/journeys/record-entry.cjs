@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Journey: Record page → กรอกทีละรายการ. Validation errors, save an expense with details, find it in
+// Journey: Record page → ทีละรายการ. Validation errors, save an expense with details, find it in
 // History, edit the amount, then delete it. Checks transactions + audit_logs (create/update/delete).
 const v = require('../lib.cjs');
 
@@ -12,7 +12,7 @@ v.run('record-entry', async ({ page, step, shot, sql, login, selectStore, nav })
   await login('member'); // members can record, edit and delete
   await selectStore(v.STORES.a);
   await nav('บันทึก');
-  await page.getByRole('button', { name: 'กรอกทีละรายการ' }).click();
+  await page.getByRole('button', { name: 'ทีละรายการ' }).click();
   await page.getByRole('button', { name: 'รายจ่าย / ต้นทุน' }).click();
 
   // re-validate: an amount with 3 decimals is rejected before anything is sent.

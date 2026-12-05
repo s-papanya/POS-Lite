@@ -1,4 +1,4 @@
-# Record, edit and delete an entry (กรอกทีละรายการ)
+# Record, edit and delete an entry (ทีละรายการ)
 
 The form path for one entry: choose รายรับ or รายจ่าย / ต้นทุน, store, date, category (chip), amount, optional details and note, then save. Entries appear on Today and History; tapping one opens the edit page where it can be changed or deleted.
 
@@ -13,7 +13,7 @@ The form path for one entry: choose รายรับ or รายจ่าย 
 
 ## How to get to it (user POV)
 
-- Bottom nav `บันทึก` → segment `กรอกทีละรายการ`.
+- Bottom nav `บันทึก` → segment `ทีละรายการ`.
 - Edit: Today or `ประวัติ` → tap the entry row (link to `/transactions/<id>`).
 
 ## Driving it with Playwright (lib.cjs)
@@ -22,7 +22,7 @@ Preconditions: baseline stack; admin or member logged in; header store `ร้�
 
 - **Run the journey.** `node .claude/skills/verify-pos-lite/scripts/journeys/record-entry.cjs` → `RESULT: PASS`. As the member: `re-validate` (3-decimal amount), `re-expense` (2 × 125.25 auto-fills 250.5, supplier, note), `re-history`, `re-edit` (→ 300, update audit with before/after), `re-delete`. Not covered: `re-income` via the form, the `กรุณาเลือกหมวด` error.
 
-- **Open form.** `nav('บันทึก')`; `getByRole('button', { name: 'กรอกทีละรายการ' }).click()`.
+- **Open form.** `nav('บันทึก')`; `getByRole('button', { name: 'ทีละรายการ' }).click()`.
 - **Kind.** `getByRole('button', { name: 'รายจ่าย / ต้นทุน' }).click()`.
 - **Category.** `getByRole('button', { name: 'วัตถุดิบ' }).click()` → chip has `aria-pressed="true"`.
 - **Amount + note.** `getByLabel('จำนวนเงิน (บาท)').fill('250.50')`; `getByLabel('หมายเหตุ (ไม่บังคับ)').fill('verify note')`.

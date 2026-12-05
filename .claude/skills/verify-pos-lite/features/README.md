@@ -32,7 +32,8 @@ Each feature file starts with an H1 and one paragraph of user-visible behaviour,
 Every feature has a runnable journey `scripts/journeys/<file>.cjs` with the same name as its map file; `scripts/run-all.sh` runs them all.
 
 - [Quick entry (พิมพ์ข้อความ)](./quick-entry.md) — type one Thai message; recognised items are recorded, unknown ones wait for review.
-- [Record, edit and delete an entry (กรอกทีละรายการ)](./record-entry.md) — the form path for an expense with details, plus edit and delete from History.
+- [Record, edit and delete an entry (ทีละรายการ)](./record-entry.md) — the form path for an expense with details, plus edit and delete from History.
+- [Several entries at once (หลายรายการ)](./batch-entry.md) — rows of category + amount saved together with one button.
 - [Pending review (รายการรอตรวจ)](./pending-review.md) — admin approves or dismisses quick-entry items, teaches and forgets words.
 - [Fixed costs (ค่าใช้จ่ายประจำ)](./fixed-costs.md) — recurring costs that change each day's profit.
 - [Reports (รายงาน)](./reports.md) — monthly totals, daily profit, cost by category, store comparison, analysis.
