@@ -1,10 +1,15 @@
 import * as usersRepository from "../repositories/users.repository";
 import * as authRepository from "../repositories/auth.repository";
 import type { Role } from "../repositories/auth.repository";
+import * as scoresService from "./scores.service";
 import { hashPassword } from "../helpers/password";
 import { HttpError, notFound } from "../helpers/httpError";
 
-export const list = () => usersRepository.list();
+/** Each user, with `monthlyPoints` from answering the LINE reminder this month. */
+export async function list() {
+  const [users, points] = await Promise.all([usersRepository.list(), scoresService.pointsForMonth(scoresService.currentMonth())]);
+  return users.map((u) => ({ ...u, monthlyPoints: points.get(u.id) ?? 0 }));
+}
 
 const normalizeUsername = (username: string) => username.trim().toLowerCase();
 

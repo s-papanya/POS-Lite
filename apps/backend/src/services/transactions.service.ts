@@ -4,6 +4,7 @@ import type { TransactionBatchBody, TransactionBody } from "../schemas/transacti
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
 import * as auditService from "./audit.service";
+import * as scoresService from "./scores.service";
 import type { AuthUser } from "./auth.service";
 import { notFound } from "../helpers/httpError";
 
@@ -40,6 +41,7 @@ export async function create(body: TransactionBody, actor: AuthUser) {
     summary: summarize(transaction),
     after: snapshot(transaction),
   });
+  await scoresService.onEntrySaved(transaction, actor);
   return transaction;
 }
 
@@ -64,6 +66,7 @@ export async function createMany(body: TransactionBatchBody, actor: AuthUser) {
       summary: summarize(transaction),
       after: snapshot(transaction),
     });
+    await scoresService.onEntrySaved(transaction, actor);
   }
   return transactions;
 }
@@ -82,6 +85,7 @@ export async function update(id: number, body: TransactionBody, actor: AuthUser)
     before: snapshot(before),
     after: snapshot(after),
   });
+  await scoresService.onEntrySaved(after, actor);
   return after;
 }
 
