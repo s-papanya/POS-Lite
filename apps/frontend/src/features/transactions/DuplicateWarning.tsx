@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { Transaction } from '../../types/api'
 import { Button } from '../../components/ui'
 import { formatMoney, formatTime } from '../../utils/format'
@@ -19,8 +20,14 @@ export function DuplicateWarning({
   cancelLabel?: string
   busy: boolean
 }) {
+  // On a phone the warning appears below the fold; bring its buttons into view.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [])
+
   return (
-    <div role="alert" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+    <div ref={box} role="alert" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
       <p className="font-semibold text-amber-900">⚠️ อาจเป็นรายการซ้ำ — มีรายการแบบนี้บันทึกไว้แล้ว</p>
       <ul className="space-y-1.5">
         {duplicates.map((t) => (
