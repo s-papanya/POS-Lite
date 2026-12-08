@@ -1,11 +1,11 @@
 import * as transactionsRepository from "../repositories/transactions.repository";
-import type { Transaction, TransactionFilter, TransactionInput } from "../repositories/transactions.repository";
+import type { DuplicateKey, Transaction, TransactionFilter, TransactionInput } from "../repositories/transactions.repository";
 import type { TransactionBatchBody, TransactionBody } from "../schemas/transactions.schema";
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
 import * as auditService from "./audit.service";
 import type { AuthUser } from "./auth.service";
-import { notFound } from "../helpers/httpError";
+import { HttpError, notFound } from "../helpers/httpError";
 
 export const list = (filter: TransactionFilter) => transactionsRepository.list(filter);
 
@@ -29,8 +29,24 @@ const summarize = (t: Transaction) =>
 /** The fields worth keeping in the activity log (no derived names that can change later). */
 const snapshot = ({ createdAt, createdByName, updatedAt, updatedByName, ...rest }: Transaction) => rest;
 
-export async function create(body: TransactionBody, actor: AuthUser) {
-  const id = await transactionsRepository.create(await toInput(body), actor.id);
+/**
+ * Throws 409 "Possible duplicate" (with the matching saved entries) when any key looks like an entry
+ * that is already saved. Only saved entries are compared, never the new ones with each other.
+ */
+export async function rejectDuplicates(keys: DuplicateKey[]) {
+  const duplicates = await transactionsRepository.findSimilar(keys);
+  if (duplicates.length) throw new HttpError(409, "Possible duplicate", { duplicates });
+}
+
+interface CreateOptions {
+  /** Refuse an entry that looks like a saved one (the app's forms); internal callers leave it off. */
+  rejectDuplicates?: boolean;
+}
+
+export async function create(body: TransactionBody, actor: AuthUser, options: CreateOptions = {}) {
+  const input = await toInput(body);
+  if (options.rejectDuplicates) await rejectDuplicates([input]);
+  const id = await transactionsRepository.create(input, actor.id);
   const transaction = await requireTransaction(id);
   await auditService.record(actor, {
     action: "create",
@@ -44,13 +60,14 @@ export async function create(body: TransactionBody, actor: AuthUser) {
 }
 
 /** Several entries for one store and date (the "หลายรายการ" form); all are saved or none. */
-export async function createMany(body: TransactionBatchBody, actor: AuthUser) {
+export async function createMany(body: TransactionBatchBody, actor: AuthUser, options: CreateOptions = {}) {
   await storesService.requireExisting(body.storeId);
   const inputs: TransactionInput[] = [];
   for (const item of body.items) {
     const category = await categoriesService.requireExisting(item.categoryId);
     inputs.push({ ...item, storeId: body.storeId, date: body.date, kind: category.kind });
   }
+  if (options.rejectDuplicates) await rejectDuplicates(inputs);
   const ids = await transactionsRepository.createMany(inputs, actor.id);
   const transactions: Transaction[] = [];
   for (const id of ids) {
