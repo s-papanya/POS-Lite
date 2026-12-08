@@ -4,10 +4,6 @@
 
 Monthly totals, a cost **pie chart** by category, profit or loss for each day, and costs by category.
 
-## Business analysis
-
-On the Reports page: KPIs (net margin, average daily sales, break-even sales per day, average spend per bill) and rule-based advice built on marketing and management principles: break-even (CVP), food-cost % vs. price (4P Price), Pareto 80/20 of costs, operating leverage, trend vs. the same days of the previous month, best/slowest weekday (4P Promotion), upsell/cross-sell, sales-channel mix (4P Place) and supplier concentration (Five Forces). Recorded expenses are treated as variable costs; per-day and per-month fixed costs as fixed.
-
 ## API
 
 | Method | Path | Purpose |

@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../services/api'
 import { useApi } from '../../hooks/useApi'
-import type { DailyReport, Transaction } from '../../types/api'
+import type { CategoryReport, DailyReport, Transaction } from '../../types/api'
 import { Card, ErrorText, Loading, Stepper } from '../../components/ui'
 import { SummaryCards } from '../../features/reports/SummaryCards'
+import { DaySummaryCard } from '../../features/reports/DaySummaryCard'
+import { summarizeDay } from '../../features/reports/daySummary'
 import { TransactionList } from '../../features/transactions/TransactionList'
 import { useStores } from '../../features/stores/storesContext'
 import { StoreDayStatus } from '../../features/stores/StoreDayStatus'
@@ -19,11 +21,14 @@ export function TodayPage() {
 
   const { data, error, loading } = useApi(`today:${selectedStoreId ?? 'all'}:${date}`, async () => {
     const query = { storeId: selectedStoreId, from: date, to: date }
-    const [report, list] = await Promise.all([
+    // The 7 days before are only for the comparisons in the daily summary.
+    const [report, list, week, byCategory] = await Promise.all([
       api.get<DailyReport>('/reports/daily', query),
       api.get<{ transactions: Transaction[] }>('/transactions', query),
+      api.get<DailyReport>('/reports/daily', { ...query, from: addDays(date, -7) }),
+      api.get<CategoryReport>('/reports/by-category', query),
     ])
-    return { report, transactions: list.transactions }
+    return { report, transactions: list.transactions, week, byCategory }
   })
 
   const { data: pending } = useApi(isAdmin ? 'quick-pending-count' : null, () =>
@@ -84,6 +89,13 @@ export function TodayPage() {
       {data && (
         <>
           <SummaryCards totals={data.report.total} />
+          <DaySummaryCard
+            summary={summarizeDay({
+              days: data.week.days,
+              categories: data.byCategory.categories,
+              label: isToday ? 'วันนี้' : 'วันนั้น',
+            })}
+          />
           <Card>
             <div className="mb-1 flex items-center justify-between">
               <h2 className="font-semibold">รายการ</h2>

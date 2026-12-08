@@ -4,6 +4,10 @@
 
 Profit or loss, income, and total cost (recorded expenses plus the day's share of fixed costs) for any day, with that day's entries.
 
+**สรุปประจำวัน** (daily summary): one sentence with the day's profit or loss, then how profit compares with the day
+before, how sales compare with the average of the previous 7 days that had sales (needs at least 3 of them), and the
+largest cost category with its share of the day's costs. Comparisons without data are left out.
+
 ## History
 
 Entries for a month, grouped by day.
@@ -17,7 +21,7 @@ Entries for a month, grouped by day.
 
 ## API
 
-These pages read `/reports/daily` and `/transactions` (see [Reports](reports.md) and [Recording entries](recording.md)).
+These pages read `/reports/daily`, `/reports/by-category` and `/transactions` (see [Reports](reports.md) and [Recording entries](recording.md)).
 History's search uses `GET /transactions` with these optional query parameters:
 
 | Parameter | Meaning |
