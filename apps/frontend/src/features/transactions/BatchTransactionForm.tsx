@@ -1,9 +1,11 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api } from '../../services/api'
 import type { Category, Kind, Transaction } from '../../types/api'
 import { Button, ErrorText, Label, Segmented } from '../../components/ui'
 import { formatMoney, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
+import { DuplicateWarning } from './DuplicateWarning'
+import { duplicatesOf, repeatedRows } from './duplicates'
 
 const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/
 const MAX_ROWS = 50
@@ -40,6 +42,10 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Blocks a second tap before the button re-renders as disabled.
+  const saving = useRef(false)
+  // The "possible duplicate" warning belongs to what was submitted; changing any row hides it.
+  const [warning, setWarning] = useState<{ key: string; duplicates: Transaction[] } | null>(null)
 
   const kindCategories = categories.filter((c) => c.kind === kind && c.isActive)
   const topLevel = kindCategories.filter((c) => c.parentId === null)
@@ -53,6 +59,12 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
   })
 
   const filled = rows.map((row, i) => ({ row, categoryId: effectiveIds[i], index: i })).filter(({ row }) => clean(row.amount))
+  const repeats = repeatedRows(
+    rows.map((row, i) => ({ categoryId: effectiveIds[i], amount: clean(row.amount) })),
+    categories,
+  )
+  const entryKey = JSON.stringify([kind, storeId, date, filled.map(({ row, categoryId }) => [categoryId, clean(row.amount), row.note.trim()])])
+  const shownDuplicates = warning?.key === entryKey ? warning.duplicates : null
   const totalSatang = filled.reduce((sum, { row }) => sum + (AMOUNT_PATTERN.test(clean(row.amount)) ? satang(row.amount) : 0), 0)
 
   function updateRow(key: number, change: Partial<Row>) {
@@ -83,8 +95,13 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
     next?.focus()
   }
 
-  async function onSubmit(e: FormEvent) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
+    void save(false)
+  }
+
+  async function save(allowDuplicate: boolean) {
+    if (saving.current) return
     setError(null)
     setSaved(null)
     if (storeId === '') return setError('กรุณาเลือกร้าน')
@@ -96,11 +113,13 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
       if (categoryId === null) return setError(`แถวที่ ${index + 1}: กรุณาเลือกหมวด`)
     }
 
+    saving.current = true
     setBusy(true)
     try {
       const { transactions } = await api.post<{ transactions: Transaction[] }>('/transactions/batch', {
         storeId,
         date,
+        allowDuplicate,
         items: filled.map(({ row, categoryId }) => ({
           categoryId,
           amount: clean(row.amount),
@@ -109,9 +128,13 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
       })
       setSaved(`บันทึกแล้ว ${transactions.length} รายการ รวม ${formatMoney(totalSatang / 100)} บาท (${transactions[0]?.storeName ?? ''})`)
       setRows(startRows())
+      setWarning(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
+      const duplicates = duplicatesOf(err)
+      if (duplicates) setWarning({ key: entryKey, duplicates })
+      else setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }
@@ -206,6 +229,9 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
               maxLength={500}
               onChange={(e) => updateRow(row.key, { note: e.target.value })}
             />
+            {repeats[i] !== null && clean(row.amount) && (
+              <p className="mt-1 ml-7 text-xs text-amber-700">⚠️ หมวดและจำนวนเงินเหมือนแถวที่ {repeats[i]} — ซ้ำหรือเปล่า?</p>
+            )}
           </div>
         ))}
         {rows.length < MAX_ROWS && (
@@ -219,13 +245,22 @@ export function BatchTransactionForm({ categories }: { categories: Category[] })
       </div>
 
       <ErrorText message={error} />
+      {shownDuplicates && (
+        <DuplicateWarning
+          duplicates={shownDuplicates}
+          busy={busy}
+          cancelLabel="กลับไปแก้"
+          onConfirm={() => void save(true)}
+          onCancel={() => setWarning(null)}
+        />
+      )}
       {saved && (
         <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-income">
           {saved}
         </p>
       )}
 
-      <Button type="submit" className="w-full py-3 text-lg" disabled={busy || filled.length === 0}>
+      <Button type="submit" className="w-full py-3 text-lg" disabled={busy || filled.length === 0 || shownDuplicates !== null}>
         {busy
           ? 'กำลังบันทึก…'
           : filled.length === 0

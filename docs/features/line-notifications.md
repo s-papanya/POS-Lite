@@ -16,6 +16,12 @@ Admin only (Settings → แจ้งเตือน LINE). Sends notifications 
   cost and profit or loss of every store, the total of all stores, a warning for stores with nothing
   recorded (or "วันหยุด" on that store's day off), and how many items wait for review. It covers either the day it is sent ("วันนี้", e.g. at
   21:00 after closing) or the day before ("เมื่อวาน", e.g. at 07:00).
+- **อัปเดตยอดขายแล้ว** (answers เตือนให้บันทึก, same switch): when a store listed in a reminder
+  that reached at least one chat later gets sales for that day (a new entry, several rows, an
+  approved รอตรวจ item, or an entry edited into sales or onto that day), LINE is told the store, the
+  day and who recorded it, and that user gets **+1 คะแนน**: "✅ อัปเดตยอดขายแล้ว: ร้าน… / โดย แม่ +1
+  คะแนน (เดือนนี้ 3 คะแนน)". Only the first sales entry per store and day counts. Points count in
+  the month they are earned (Thailand time) and show next to each user in Settings → ผู้ใช้.
 - **ทดลองส่ง**: a test message, or today's summary right away.
 
 A LINE problem (no quota left, a blocked chat) never fails the action that triggered it; the error is

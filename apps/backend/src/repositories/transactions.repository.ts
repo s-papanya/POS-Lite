@@ -156,6 +156,35 @@ export async function remove(id: number): Promise<boolean> {
   return rowCount === 1;
 }
 
+/** What an entry about to be saved is compared on to find possible duplicates. */
+export interface DuplicateKey {
+  storeId: number;
+  date: string;
+  categoryId: number;
+  amount: string;
+}
+
+/**
+ * Saved entries that look like one of `keys`: same store, date and amount, and the same category or
+ * one is the other's parent (หมู from a typed message vs วัตถุดิบ picked by hand). Different
+ * subcategories (หมู 500 vs ไก่ 500) do not match.
+ */
+export async function findSimilar(keys: DuplicateKey[]): Promise<Transaction[]> {
+  if (keys.length === 0) return [];
+  const { rows } = await pool.query<Transaction>(
+    `${SELECT}
+      WHERE EXISTS (
+        SELECT 1
+          FROM unnest($1::int[], $2::date[], $3::int[], $4::numeric[]) AS k(store_id, date, category_id, amount)
+          JOIN categories kc ON kc.id = k.category_id
+         WHERE k.store_id = t.store_id AND k.date = t.date AND k.amount = t.amount
+           AND (k.category_id = t.category_id OR kc.parent_id = t.category_id OR c.parent_id = k.category_id))
+      ORDER BY t.date, t.id`,
+    [keys.map((k) => k.storeId), keys.map((k) => k.date), keys.map((k) => k.categoryId), keys.map((k) => k.amount)],
+  );
+  return rows;
+}
+
 /** Recently used free-text values, for suggestions in the entry form. */
 export async function suggestions(): Promise<{ suppliers: string[]; units: string[]; channels: string[] }> {
   const recent = async (column: string) => {
