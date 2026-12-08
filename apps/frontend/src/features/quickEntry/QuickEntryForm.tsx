@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../../services/api'
-import type { QuickEntryItem, QuickPreview, QuickPreviewItem } from '../../types/api'
+import type { QuickEntryItem, QuickPreview, QuickPreviewItem, Transaction } from '../../types/api'
 import { Button, ErrorText, Label } from '../../components/ui'
 import { formatMoney, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
+import { DuplicateWarning } from '../transactions/DuplicateWarning'
+import { duplicatesOf } from '../transactions/duplicates'
 
 const EXAMPLE = 'เช่น ซื้อหมู 2 กิโล 500 บาท ไก่ 2 กิโล 500 บาท แก๊ส 400'
 
@@ -48,6 +50,10 @@ export function QuickEntryForm() {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Blocks a second tap before the button re-renders as disabled.
+  const saving = useRef(false)
+  // The "possible duplicate" warning belongs to what was submitted; editing the message hides it.
+  const [warning, setWarning] = useState<{ key: string; duplicates: Transaction[] } | null>(null)
 
   // Re-read the message shortly after the user stops typing.
   useEffect(() => {
@@ -74,30 +80,49 @@ export function QuickEntryForm() {
   const readyTotal = items.filter((i) => i.ready && i.kind === 'expense').reduce((sum, i) => sum + Number(i.amount), 0)
   const waiting = items.filter((i) => !i.ready).length
 
-  async function onSubmit(e: FormEvent) {
+  const entryKey = [message.trim(), storeId, date].join('|')
+  const shownDuplicates = warning?.key === entryKey ? warning.duplicates : null
+
+  function clearMessage() {
+    setMessage('')
+    setPreview(null)
+    setStoreChoice(null)
+    setDateChoice(null)
+    setWarning(null)
+  }
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
+    void save(false)
+  }
+
+  async function save(allowDuplicate: boolean) {
+    if (saving.current) return
     setError(null)
     setResult(null)
     if (!message.trim()) return setError('กรุณาพิมพ์รายการ')
     if (!storeId) return setError('กรุณาเลือกร้าน')
+    saving.current = true
     setBusy(true)
     try {
       const saved = await api.post<{ items: QuickEntryItem[]; recorded: number; pending: number }>('/quick-entries', {
         message: message.trim(),
         storeId,
         date,
+        allowDuplicate,
       })
       const parts = []
       if (saved.recorded) parts.push(`บันทึกแล้ว ${saved.recorded} รายการ`)
       if (saved.pending) parts.push(`รอผู้ดูแลตรวจ ${saved.pending} รายการ`)
       setResult(parts.join(' · '))
-      setMessage('')
-      setPreview(null)
-      setStoreChoice(null)
-      setDateChoice(null)
+      clearMessage()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
+      // The message is kept, so it can be changed or saved anyway.
+      const duplicates = duplicatesOf(err)
+      if (duplicates) setWarning({ key: entryKey, duplicates })
+      else setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }
@@ -164,8 +189,19 @@ export function QuickEntryForm() {
       )}
 
       <ErrorText message={error} />
+      {shownDuplicates && (
+        <DuplicateWarning
+          duplicates={shownDuplicates}
+          busy={busy}
+          onConfirm={() => void save(true)}
+          onCancel={() => {
+            clearMessage()
+            setResult('ไม่ได้บันทึกซ้ำ')
+          }}
+        />
+      )}
       {result && <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-dark">{result}</p>}
-      <Button type="submit" disabled={busy || !message.trim()} className="w-full">
+      <Button type="submit" disabled={busy || !message.trim() || shownDuplicates !== null} className="w-full">
         {busy ? 'กำลังบันทึก…' : 'บันทึก'}
       </Button>
     </form>

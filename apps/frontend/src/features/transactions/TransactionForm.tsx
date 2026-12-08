@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api } from '../../services/api'
 import type { Category, Kind, PaymentMethod, Transaction } from '../../types/api'
 import { useApi } from '../../hooks/useApi'
@@ -7,6 +7,8 @@ import { Button, ErrorText, Label, Segmented } from '../../components/ui'
 import { formatMoney, todayISO } from '../../utils/format'
 import { useStores } from '../stores/storesContext'
 import { CategoryPicker } from '../categories/CategoryPicker'
+import { DuplicateWarning } from './DuplicateWarning'
+import { duplicatesOf } from './duplicates'
 
 interface Props {
   categories: Category[]
@@ -59,6 +61,10 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Blocks a second tap before the button re-renders as disabled.
+  const saving = useRef(false)
+  // The "possible duplicate" warning belongs to what was submitted; changing the entry hides it.
+  const [warning, setWarning] = useState<{ key: string; duplicates: Transaction[] } | null>(null)
 
   const storeOptions = stores.filter((s) => s.isActive || s.id === initial?.storeId)
   const initialCategory = categories.find((c) => c.id === initial?.categoryId)
@@ -98,8 +104,25 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
     setCustomerCount('')
   }
 
-  async function onSubmit(e: FormEvent) {
+  const entryKey = [kind, storeId, date, effectiveCategoryId, clean(amount), note.trim()].join('|')
+  const shownDuplicates = warning?.key === entryKey ? warning.duplicates : null
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
+    void save(false)
+  }
+
+  /** "ไม่บันทึก" on the warning: the entry was already recorded, so it is cleared. */
+  function discardDuplicate() {
+    setWarning(null)
+    setAmount('')
+    setNote('')
+    resetDetails()
+    setSaved('ไม่ได้บันทึกซ้ำ')
+  }
+
+  async function save(allowDuplicate: boolean) {
+    if (saving.current) return
     setError(null)
     setSaved(null)
     const cleanAmount = amount.replace(/,/g, '').trim()
@@ -138,11 +161,13 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
       customerCount: !isExpense && cleanCustomers ? Number(cleanCustomers) : null,
       paymentMethod: paymentMethod || null,
     }
+    saving.current = true
     setBusy(true)
     try {
       const { transaction } = initial
         ? await api.put<{ transaction: Transaction }>(`/transactions/${initial.id}`, body)
-        : await api.post<{ transaction: Transaction }>('/transactions', body)
+        : await api.post<{ transaction: Transaction }>('/transactions', { ...body, allowDuplicate })
+      setWarning(null)
       if (!initial) {
         setSaved(`บันทึกแล้ว: ${transaction.categoryName} ${formatMoney(transaction.amount)} บาท (${transaction.storeName})`)
         setAmount('')
@@ -152,8 +177,11 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
       }
       onSaved?.(transaction)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
+      const duplicates = duplicatesOf(err)
+      if (duplicates) setWarning({ key: entryKey, duplicates })
+      else setError(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ')
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }
@@ -315,13 +343,16 @@ export function TransactionForm({ categories, initial, onSaved, onDeleted }: Pro
       </Label>
 
       <ErrorText message={error} />
+      {shownDuplicates && (
+        <DuplicateWarning duplicates={shownDuplicates} busy={busy} onConfirm={() => void save(true)} onCancel={discardDuplicate} />
+      )}
       {saved && (
         <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-income">
           {saved}
         </p>
       )}
 
-      <Button type="submit" className="w-full py-3 text-lg" disabled={busy}>
+      <Button type="submit" className="w-full py-3 text-lg" disabled={busy || shownDuplicates !== null}>
         {busy ? 'กำลังบันทึก…' : initial ? 'บันทึกการแก้ไข' : 'บันทึก'}
       </Button>
       {initial && (
