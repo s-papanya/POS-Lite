@@ -9,7 +9,7 @@ means adding a file there and one line here.
 
 - [Login and roles](docs/features/login-and-roles.md): admin and member accounts, 30-day sessions.
 - [Stores](docs/features/stores.md): several stores, a header selector for one store or all stores, opening days and days off.
-- [Recording entries](docs/features/recording.md): income and expenses with optional details, one at a time or several rows at once; edit and delete.
+- [Recording entries](docs/features/recording.md): income and expenses with optional details, one at a time or several rows at once; edit and delete; a warning before saving a possible duplicate.
 - [Type a message (พิมพ์ข้อความ)](docs/features/quick-entry.md): one Thai message becomes several entries; unknown items wait for review.
 - [Fixed costs](docs/features/fixed-costs.md): per day, per month, or % of sales, carried by each day automatically.
 - [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries, with search and filters.
