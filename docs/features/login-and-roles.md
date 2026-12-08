@@ -16,6 +16,8 @@ Username and password. The session is kept in an httpOnly cookie for 30 days and
 | POST | `/auth/password` | Change your own password (signs out your other sessions) |
 | GET, POST · PATCH `/:id` | `/users` | **Admin.** List, create, and update users (displayName, role, isActive, password) |
 
-Every `/users` endpoint requires an admin (other users get 403).
+Every `/users` endpoint requires an admin (other users get 403). The list also carries
+`monthlyPoints`: this month's points for recording sales after the LINE reminder (see
+[LINE notifications](line-notifications.md)).
 
 General API rules (auth, dates, money) are in [../api.md](../api.md).
