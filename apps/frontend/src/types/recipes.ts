@@ -1,4 +1,4 @@
-import type { Media } from './media'
+import type { Media, StepMedia } from './media'
 
 export interface Ingredient {
   id: number
@@ -33,4 +33,19 @@ export interface Recipe {
   note: string | null
   updatedAt: string
   items: RecipeItem[]
+  /** Photo of the finished product. */
+  photo: Media | null
+  video: RecipeVideo | null
+  steps: RecipeStep[]
+}
+
+/** A YouTube video (shown with youtube-nocookie) or a clip uploaded in the app. */
+export type RecipeVideo = { type: 'youtube'; youtubeId: string } | ({ type: 'file' } & Media)
+
+export interface RecipeStep {
+  instruction: string
+  /** A photo or a short clip (≤ 15 s) that plays on a loop. */
+  media: StepMedia | null
+  /** Ingredients of the recipe this step uses (their amounts come from the recipe's items). */
+  ingredientIds: number[]
 }

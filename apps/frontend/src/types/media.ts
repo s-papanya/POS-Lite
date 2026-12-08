@@ -4,6 +4,9 @@ export interface Media {
   url: string
 }
 
+/** A recipe step's picture: a photo or a short looping clip. */
+export type StepMedia = Media & { kind: 'image' | 'video' }
+
 /** How to send the file: a multipart POST with `fields` (S3), or a plain PUT of the bytes (local). */
 export type UploadTarget =
   | { method: 'POST'; url: string; fields: Record<string, string> }

@@ -39,6 +39,7 @@ Every feature has a runnable journey `scripts/journeys/<file>.cjs` with the same
 - [Reports (รายงาน)](./reports.md) — monthly totals, daily profit, cost by category, store comparison, analysis.
 - [Recipe costing (สูตรและต้นทุนขนม)](./recipe-costing.md) — ingredient prices, recipes, cost per piece, recalculation on price change.
 - [Ingredient photos and shopping list (ต้องซื้อ)](./recipe-shopping.md) — photo upload, brand and shop, what to buy per shop for a bake plan.
+- [Recipe photo, steps and video (วิธีทำ)](./recipe-steps.md) — recipe photo, steps with a photo or short looping clip, step-by-step full-screen view, YouTube link or uploaded clip.
 - [History search and filters](./history-search.md) — search box, ตัวกรอง, result totals, filters kept after back.
 - [Days off](./store-closures.md) — ปิดร้านวันนี้ on Today, planned holidays in Settings.
 - [LINE notifications](./line-notifications.md) — admin LINE settings page (connected state seeded; real LINE not reachable).

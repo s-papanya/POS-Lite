@@ -8,6 +8,7 @@ import { byId, costPerUnit, costRatioTone, formatCost, piecesPerPack, recipeCost
 import { IngredientForm } from '../../features/recipes/IngredientForm'
 import { RecipeForm } from '../../features/recipes/RecipeForm'
 import { ShoppingList } from '../../features/recipes/ShoppingList'
+import { RecipeMethod } from '../../features/recipes/RecipeMethod'
 import { formatMoney, formatPercent, formatShortDate, dateOfTimestamp } from '../../utils/format'
 
 type Tab = 'recipes' | 'ingredients' | 'shopping'
@@ -23,7 +24,8 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
   return (
     <li className="rounded-xl border border-stone-200">
       <button type="button" className="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="min-w-0">
+        {recipe.photo && <img src={recipe.photo.url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />}
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{recipe.name}</span>
           <span className="block text-xs text-stone-500">
             ทำ 1 ครั้งได้ {Number(recipe.yieldQty).toLocaleString('th-TH')} {unit}
@@ -44,6 +46,7 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
       </button>
       {open && (
         <div className="space-y-2 border-t border-stone-200 p-3 text-sm">
+          {recipe.photo && <img src={recipe.photo.url} alt={recipe.name} className="aspect-[4/3] w-full rounded-xl object-cover" />}
           {cost.lines.length === 0 ? (
             <p className="text-stone-500">ยังไม่ได้ใส่วัตถุดิบ</p>
           ) : (
@@ -81,6 +84,7 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
               {perPack.lines.length > 1 && ` · ${perPack.limit.ingredient.name}หมดก่อน`}
             </p>
           )}
+          <RecipeMethod recipe={recipe} ingredients={ingredients} />
           <dl className="grid grid-cols-2 gap-1 border-t border-stone-100 pt-2">
             <dt className="text-stone-500">ต้นทุนต่อครั้ง</dt>
             <dd className="text-right tabular-nums">฿{formatCost(cost.batchCost)}</dd>

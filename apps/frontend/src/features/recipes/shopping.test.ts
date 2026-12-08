@@ -7,7 +7,7 @@ const ingredient = (id: number, name: string, packSize: string, packPrice: strin
   id, name, unit: 'กรัม', packSize, packPrice, note: null, brand: null, shop, photo: null, updatedAt: '', recipeCount: 1,
 })
 const recipe = (id: number, items: [number, string][]): Recipe => ({
-  id, name: `r${id}`, yieldQty: '12', yieldUnit: 'ชิ้น', sellingPrice: null, note: null, updatedAt: '',
+  id, name: `r${id}`, yieldQty: '12', yieldUnit: 'ชิ้น', sellingPrice: null, note: null, updatedAt: '', photo: null, video: null, steps: [],
   items: items.map(([ingredientId, quantity]) => ({ ingredientId, quantity })),
 })
 
