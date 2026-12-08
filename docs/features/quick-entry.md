@@ -9,7 +9,7 @@ On the Record page, type (or dictate with the keyboard mic) everything at once, 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/quick-entries/preview` · `/quick-entries` | Parse a message (`{message, today}`), or save it (`{message, storeId, date}`) |
+| POST | `/quick-entries/preview` · `/quick-entries` | Parse a message (`{message, today}`), or save it (`{message, storeId, date, allowDuplicate?}`); saving answers 409 "Possible duplicate" like [recording](recording.md#possible-duplicates-กันจดซ้ำ) when a recognised item matches a saved entry, and saves nothing |
 | GET | `/quick-entries/pending/count` | Number of items waiting for approval |
 | GET · POST `/items/:id/approve` · `/items/:id/dismiss` | `/quick-entries/pending` | **Admin.** Pending items; approve (`name, categoryId, amount, quantity?, unit?, remember`) or dismiss |
 | GET · DELETE `/:id` | `/quick-entries/keywords` | **Admin.** Learned words |

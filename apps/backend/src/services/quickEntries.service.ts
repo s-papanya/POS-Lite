@@ -90,10 +90,23 @@ async function record(item: QuickEntryItem, fields: NewItem & { amount: string; 
  * Saves the message. Items with a price and a recognised category become entries right away;
  * the others stay pending until an admin approves or dismisses them. Nothing is thrown away.
  */
-export async function create(input: { message: string; storeId: number; date: string }, actor: AuthUser) {
+export async function create(
+  { allowDuplicate, ...input }: { message: string; storeId: number; date: string; allowDuplicate?: boolean },
+  actor: AuthUser,
+) {
   const store = await storesService.requireExisting(input.storeId);
   if (!store.isActive) throw new HttpError(400, "Store is closed");
   const parsed = parseQuickEntry(input.message, await parseContext()).items;
+  // Nothing is saved (not even the message) when an item that would be recorded looks like a saved entry.
+  if (!allowDuplicate) {
+    await transactionsService.rejectDuplicates(
+      parsed.flatMap((item) =>
+        item.amount !== null && item.categoryId !== null
+          ? [{ storeId: input.storeId, date: input.date, categoryId: item.categoryId, amount: item.amount }]
+          : [],
+      ),
+    );
+  }
   const items: NewItem[] = parsed.length
     ? parsed
     : [{ sourceText: input.message, name: input.message, kind: "expense", amount: null, quantity: null, unit: null, categoryId: null }];

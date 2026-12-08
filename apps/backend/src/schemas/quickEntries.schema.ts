@@ -13,6 +13,8 @@ export const createBody = z.object({
   message,
   storeId: z.number().int().positive(),
   date: isoDate,
+  /** Save even though an item looks like an entry already recorded (see transactions' duplicateFlag). */
+  allowDuplicate: z.boolean().default(false),
 });
 
 const quantity = z

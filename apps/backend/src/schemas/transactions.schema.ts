@@ -39,6 +39,12 @@ export const transactionBody = z.object({
 
 export type TransactionBody = z.infer<typeof transactionBody>;
 
+/**
+ * Sent on create once the user has seen the "possible duplicate" warning and still wants to save.
+ * Without it, an entry that matches a saved one is answered with 409 "Possible duplicate".
+ */
+export const duplicateFlag = z.object({ allowDuplicate: z.boolean().default(false) });
+
 /** POST /transactions/batch: several entries for one store and date, saved together (all or none). */
 export const transactionBatchBody = z.object({
   storeId: z.number().int().positive(),
