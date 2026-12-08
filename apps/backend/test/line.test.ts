@@ -397,4 +397,36 @@ describe("opening days and the forgot-to-record reminder", () => {
     expect(await reminder(at(20, "2026-11-15"))).toEqual({ status: "all-recorded" }); // a Sunday
     expect(pushes()).toHaveLength(1);
   });
+
+  it("confirms by LINE, and scores the user, when a reminded store is caught up", async () => {
+    await connect();
+    await enabledRecipient();
+    await api.call("PUT", "/line/settings", { notifyPending: true, dailySummary: false, summaryHour: 21, summaryDay: "today", reminder: true, reminderHour: 20 }, admin);
+    lineCalls = [];
+    const reminder = async (now: Date) => (await runScheduledTasks(now)).reminder;
+    expect(await reminder(at(20, "2026-11-09"))).toMatchObject({ status: "sent", sent: 1 });
+    lineCalls = [];
+
+    const sales = await categoryId("ยอดขาย", "income");
+    const created = await api.call("POST", "/transactions", { storeId, date: "2026-11-09", categoryId: sales, amount: "500" }, mom);
+    expect(created.status).toBe(201);
+    expect(pushes()).toHaveLength(1);
+    expect(pushes()[0]!.body.messages[0].text).toContain("ร้านก๋วยเตี๋ยว บันทึกยอดขายแล้ว");
+    expect(pushes()[0]!.body.messages[0].text).toContain("โดย mom · บันทึกตรงเวลาเดือนนี้ 1 ครั้ง");
+
+    const users = (await api.call("GET", "/users", undefined, admin)).json.users;
+    expect(users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
+    expect(users.find((u: any) => u.username === "owner")).toMatchObject({ onTimeCount: 0 });
+
+    // A second entry the same day does not count again, or notify again.
+    lineCalls = [];
+    expect((await api.call("POST", "/transactions", { storeId, date: "2026-11-09", categoryId: sales, amount: "80" }, mom)).status).toBe(201);
+    expect(pushes()).toHaveLength(0);
+    expect((await api.call("GET", "/users", undefined, admin)).json.users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
+
+    // Never reminded (no reminder was sent for this day), so recording normally scores nothing.
+    expect((await api.call("POST", "/transactions", { storeId, date: "2026-11-11", categoryId: sales, amount: "200" }, mom)).status).toBe(201);
+    expect(pushes()).toHaveLength(0);
+    expect((await api.call("GET", "/users", undefined, admin)).json.users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
+  });
 });

@@ -9,4 +9,6 @@ export interface User {
 
 export interface ManagedUser extends User {
   isActive: boolean
+  /** How many times this user caught up a reminded store's sales entry this month. */
+  onTimeCount: number
 }

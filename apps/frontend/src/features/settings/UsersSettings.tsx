@@ -79,6 +79,7 @@ export function UsersSettings() {
                   <span className="block truncate text-xs text-stone-500">
                     {u.username} · {roleLabel[u.role]}
                     {u.id === me?.id ? ' (คุณ)' : ''}
+                    {u.onTimeCount > 0 ? ` · บันทึกตรงเวลาเดือนนี้ ${u.onTimeCount} ครั้ง` : ''}
                   </span>
                 </span>
                 <span className="flex shrink-0 gap-1">

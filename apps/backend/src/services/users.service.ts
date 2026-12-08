@@ -1,10 +1,15 @@
 import * as usersRepository from "../repositories/users.repository";
 import * as authRepository from "../repositories/auth.repository";
 import type { Role } from "../repositories/auth.repository";
+import * as recordingScoreService from "./recordingScore.service";
 import { hashPassword } from "../helpers/password";
 import { HttpError, notFound } from "../helpers/httpError";
 
-export const list = () => usersRepository.list();
+/** Each user, with `onTimeCount`: how many times they caught up a reminded store this month. */
+export async function list() {
+  const [users, scores] = await Promise.all([usersRepository.list(), recordingScoreService.scoresForMonth(recordingScoreService.currentMonth())]);
+  return users.map((u) => ({ ...u, onTimeCount: scores.get(u.id) ?? 0 }));
+}
 
 const normalizeUsername = (username: string) => username.trim().toLowerCase();
 
