@@ -4,7 +4,7 @@ import type { TransactionBatchBody, TransactionBody } from "../schemas/transacti
 import * as categoriesService from "./categories.service";
 import * as storesService from "./stores.service";
 import * as auditService from "./audit.service";
-import * as recordingScoreService from "./recordingScore.service";
+import * as scoresService from "./scores.service";
 import type { AuthUser } from "./auth.service";
 import { notFound } from "../helpers/httpError";
 
@@ -30,10 +30,6 @@ const summarize = (t: Transaction) =>
 /** The fields worth keeping in the activity log (no derived names that can change later). */
 const snapshot = ({ createdAt, createdByName, updatedAt, updatedByName, ...rest }: Transaction) => rest;
 
-/** If a sales entry just caught up a store that had been reminded, scores and tells LINE. */
-const checkRecorded = (t: Transaction, actor: AuthUser) =>
-  t.kind === "income" ? recordingScoreService.checkRecorded(t.storeId, t.storeName, t.date, actor) : undefined;
-
 export async function create(body: TransactionBody, actor: AuthUser) {
   const id = await transactionsRepository.create(await toInput(body), actor.id);
   const transaction = await requireTransaction(id);
@@ -45,7 +41,7 @@ export async function create(body: TransactionBody, actor: AuthUser) {
     summary: summarize(transaction),
     after: snapshot(transaction),
   });
-  await checkRecorded(transaction, actor);
+  await scoresService.onEntrySaved(transaction, actor);
   return transaction;
 }
 
@@ -70,7 +66,7 @@ export async function createMany(body: TransactionBatchBody, actor: AuthUser) {
       summary: summarize(transaction),
       after: snapshot(transaction),
     });
-    await checkRecorded(transaction, actor);
+    await scoresService.onEntrySaved(transaction, actor);
   }
   return transactions;
 }
@@ -89,6 +85,7 @@ export async function update(id: number, body: TransactionBody, actor: AuthUser)
     before: snapshot(before),
     after: snapshot(after),
   });
+  await scoresService.onEntrySaved(after, actor);
   return after;
 }
 

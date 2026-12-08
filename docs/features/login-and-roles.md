@@ -17,7 +17,7 @@ Username and password. The session is kept in an httpOnly cookie for 30 days and
 | GET, POST · PATCH `/:id` | `/users` | **Admin.** List, create, and update users (displayName, role, isActive, password) |
 
 Every `/users` endpoint requires an admin (other users get 403). The list also carries
-`onTimeCount`: how many times this month that user caught up a store's sales entry after the LINE
-"เตือนให้บันทึก" reminder had gone out for it — see [LINE notifications](line-notifications.md).
+`monthlyPoints`: this month's points for recording sales after the LINE reminder (see
+[LINE notifications](line-notifications.md)).
 
 General API rules (auth, dates, money) are in [../api.md](../api.md).

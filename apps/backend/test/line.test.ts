@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../src/configs/db";
-import { dailySummaryText, reminderText, runScheduledTasks } from "../src/services/line.service";
+import { dailySummaryText, reminderText, runScheduledTasks, thailandClock } from "../src/services/line.service";
 import { handler } from "../src/lambda";
 import { addEntry, addFixedCost, categoryId, createStore, createUser, resetDatabase, testPassword } from "./helpers";
 import { startApi, type Api } from "./http";
@@ -397,36 +397,122 @@ describe("opening days and the forgot-to-record reminder", () => {
     expect(await reminder(at(20, "2026-11-15"))).toEqual({ status: "all-recorded" }); // a Sunday
     expect(pushes()).toHaveLength(1);
   });
+});
 
-  it("confirms by LINE, and scores the user, when a reminded store is caught up", async () => {
+describe("answering the reminder: อัปเดตยอดขายแล้ว and +1 คะแนน", () => {
+  // 2026-11-09 is a Monday; every store opens every day by default.
+  const at = (hourInThailand: number, day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + (hourInThailand - 7) * 3_600_000);
+  let sales: number;
+  let chat: string;
+
+  beforeEach(async () => {
+    sales = await categoryId("ยอดขาย", "income");
     await connect();
-    await enabledRecipient();
-    await api.call("PUT", "/line/settings", { notifyPending: true, dailySummary: false, summaryHour: 21, summaryDay: "today", reminder: true, reminderHour: 20 }, admin);
+    chat = await enabledRecipient();
+    const settings = { notifyPending: true, dailySummary: false, summaryHour: 21, summaryDay: "today", reminder: true, reminderHour: 20 };
+    expect((await api.call("PUT", "/line/settings", settings, admin)).status).toBe(200);
     lineCalls = [];
-    const reminder = async (now: Date) => (await runScheduledTasks(now)).reminder;
-    expect(await reminder(at(20, "2026-11-09"))).toMatchObject({ status: "sent", sent: 1 });
+  });
+
+  const remind = async (day: string) => (await runScheduledTasks(at(20, day))).reminder;
+  const entry = (cookie: string, body: object) =>
+    api.call("POST", "/transactions", { storeId, date: "2026-11-09", categoryId: sales, amount: "500", ...body }, cookie);
+  const pointsOf = async (username: string) =>
+    (await api.call("GET", "/users", undefined, admin)).json.users.find((u: any) => u.username === username).monthlyPoints;
+  const texts = () => pushes().map((p) => p.body.messages[0].text as string);
+
+  it("tells LINE who recorded the reminded store, and gives them one point", async () => {
+    expect(await remind("2026-11-09")).toMatchObject({ status: "sent", sent: 1 });
     lineCalls = [];
 
-    const sales = await categoryId("ยอดขาย", "income");
-    const created = await api.call("POST", "/transactions", { storeId, date: "2026-11-09", categoryId: sales, amount: "500" }, mom);
-    expect(created.status).toBe(201);
+    expect((await entry(mom, {})).status).toBe(201);
+    expect(texts()).toEqual(["✅ อัปเดตยอดขายแล้ว: ร้านก๋วยเตี๋ยว (9 พ.ย.)\nโดย mom +1 คะแนน (เดือนนี้ 1 คะแนน)"]);
+    expect(pushes()[0]!.body.to).toBe(chat);
+    expect(await pointsOf("mom")).toBe(1);
+    expect(await pointsOf("owner")).toBe(0);
+    const { rows } = await pool.query(`SELECT u.username FROM recording_reminders r JOIN users u ON u.id = r.resolved_by`);
+    expect(rows).toEqual([{ username: "mom" }]);
+
+    // Later sales the same day, by anyone, neither count nor notify again.
+    lineCalls = [];
+    expect((await entry(admin, { amount: "80" })).status).toBe(201);
+    expect(pushes()).toHaveLength(0);
+    expect(await pointsOf("owner")).toBe(0);
+  });
+
+  it("adds up over the month, one point per reminded store and day", async () => {
+    const coffee = await createStore("ร้านกาแฟ");
+    await remind("2026-11-09");
+    await remind("2026-11-10");
+    lineCalls = [];
+    await entry(mom, {});
+    await entry(mom, { storeId: coffee });
+    await entry(mom, { date: "2026-11-10" });
+    expect(texts().map((t) => t.split("\n")[1])).toEqual([
+      "โดย mom +1 คะแนน (เดือนนี้ 1 คะแนน)",
+      "โดย mom +1 คะแนน (เดือนนี้ 2 คะแนน)",
+      "โดย mom +1 คะแนน (เดือนนี้ 3 คะแนน)",
+    ]);
+    expect(await pointsOf("mom")).toBe(3);
+    // Points count in the month they are earned, whatever day was caught up.
+    const { rows } = await pool.query(`SELECT month FROM user_scores`);
+    expect(rows).toEqual([{ month: thailandClock(new Date()).date.slice(0, 7) }]);
+  });
+
+  it("counts sales saved as several rows once, and expenses not at all", async () => {
+    await remind("2026-11-09");
+    lineCalls = [];
+    const rows = [
+      { categoryId: await categoryId("วัตถุดิบ"), amount: "120" },
+      { categoryId: sales, amount: "300" },
+      { categoryId: sales, amount: "200" },
+    ];
+    expect((await api.call("POST", "/transactions/batch", { storeId, date: "2026-11-09", items: [rows[0]] }, mom)).status).toBe(201);
+    expect(pushes()).toHaveLength(0);
+    expect((await api.call("POST", "/transactions/batch", { storeId, date: "2026-11-09", items: rows.slice(1) }, mom)).status).toBe(201);
     expect(pushes()).toHaveLength(1);
-    expect(pushes()[0]!.body.messages[0].text).toContain("ร้านก๋วยเตี๋ยว บันทึกยอดขายแล้ว");
-    expect(pushes()[0]!.body.messages[0].text).toContain("โดย mom · บันทึกตรงเวลาเดือนนี้ 1 ครั้ง");
+    expect(await pointsOf("mom")).toBe(1);
+  });
 
-    const users = (await api.call("GET", "/users", undefined, admin)).json.users;
-    expect(users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
-    expect(users.find((u: any) => u.username === "owner")).toMatchObject({ onTimeCount: 0 });
-
-    // A second entry the same day does not count again, or notify again.
+  it("counts an entry edited into sales, or onto the reminded day", async () => {
+    const coffee = await createStore("ร้านกาแฟ");
+    await remind("2026-11-09");
     lineCalls = [];
-    expect((await api.call("POST", "/transactions", { storeId, date: "2026-11-09", categoryId: sales, amount: "80" }, mom)).status).toBe(201);
+    const expense = (await entry(mom, { categoryId: await categoryId("วัตถุดิบ") })).json.transaction;
+    const nextDay = (await entry(mom, { storeId: coffee, date: "2026-11-11" })).json.transaction;
     expect(pushes()).toHaveLength(0);
-    expect((await api.call("GET", "/users", undefined, admin)).json.users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
 
-    // Never reminded (no reminder was sent for this day), so recording normally scores nothing.
-    expect((await api.call("POST", "/transactions", { storeId, date: "2026-11-11", categoryId: sales, amount: "200" }, mom)).status).toBe(201);
+    const edit = (t: any, body: object) =>
+      api.call("PUT", `/transactions/${t.id}`, { storeId: t.storeId, date: t.date, categoryId: t.categoryId, amount: t.amount, ...body }, admin);
+    expect((await edit(expense, { categoryId: sales })).status).toBe(200);
+    expect((await edit(nextDay, { date: "2026-11-09" })).status).toBe(200);
+    expect(texts().map((t) => t.split("\n")[0])).toEqual([
+      "✅ อัปเดตยอดขายแล้ว: ร้านก๋วยเตี๋ยว (9 พ.ย.)",
+      "✅ อัปเดตยอดขายแล้ว: ร้านกาแฟ (9 พ.ย.)",
+    ]);
+    expect(await pointsOf("owner")).toBe(2);
+  });
+
+  it("gives nothing for days no reminder reached anyone", async () => {
+    // No reminder at all for the 11th.
+    await entry(mom, { date: "2026-11-11" });
+    // The reminder for the 9th could not be delivered.
+    pushStatus.set(chat, 429);
+    expect(await remind("2026-11-09")).toMatchObject({ status: "sent", sent: 0 });
+    pushStatus.clear();
+    lineCalls = [];
+    await entry(mom, {});
     expect(pushes()).toHaveLength(0);
-    expect((await api.call("GET", "/users", undefined, admin)).json.users.find((u: any) => u.username === "mom")).toMatchObject({ onTimeCount: 1 });
+    expect(await pointsOf("mom")).toBe(0);
+  });
+
+  it("still scores, but stays quiet in LINE, once the reminder is switched off", async () => {
+    await remind("2026-11-09");
+    const settings = { notifyPending: true, dailySummary: false, summaryHour: 21, summaryDay: "today", reminder: false, reminderHour: 20 };
+    await api.call("PUT", "/line/settings", settings, admin);
+    lineCalls = [];
+    expect((await entry(mom, {})).status).toBe(201);
+    expect(pushes()).toHaveLength(0);
+    expect(await pointsOf("mom")).toBe(1);
   });
 });

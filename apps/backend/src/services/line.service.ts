@@ -3,7 +3,7 @@
 import * as lineRepository from "../repositories/line.repository";
 import type { LineSettings, RecipientType } from "../repositories/line.repository";
 import * as quickEntriesRepository from "../repositories/quickEntries.repository";
-import * as recordingScoreRepository from "../repositories/recordingScore.repository";
+import * as scoresRepository from "../repositories/scores.repository";
 import * as storesRepository from "../repositories/stores.repository";
 import * as storeClosuresService from "./storeClosures.service";
 import type { ConnectBody, SettingsBody } from "../schemas/line.schema";
@@ -414,20 +414,20 @@ export async function reminderText(date: string, appUrl: string | null): Promise
 }
 
 /**
- * Tells the enabled chats that a store caught up on `date`'s sales after being reminded, and
- * `count`, the actor's on-time total for the month. Never throws, like `notifyPending`.
+ * Answers the reminder: a store's sales for `date` are now recorded, by whom, and their points
+ * for the month. Never throws, like `notifyPending`.
  */
-export async function notifyRecorded(input: { actor: AuthUser; storeName: string; date: string; count: number }) {
+export async function notifyCaughtUp(input: { actor: AuthUser; storeName: string; date: string; points: number }) {
   try {
     const s = await lineRepository.getSettings();
     if (!isConnected(s) || !s.reminder) return;
     const lines = [
-      `✅ ${input.storeName} บันทึกยอดขายแล้ว (${formatShortDate(input.date)})`,
-      `โดย ${input.actor.displayName} · บันทึกตรงเวลาเดือนนี้ ${input.count} ครั้ง`,
+      `✅ อัปเดตยอดขายแล้ว: ${input.storeName} (${formatShortDate(input.date)})`,
+      `โดย ${input.actor.displayName} +1 คะแนน (เดือนนี้ ${input.points} คะแนน)`,
     ];
     await sendToRecipients(s, lines.join("\n"));
   } catch (err) {
-    console.error("LINE recorded notification failed", err);
+    console.error("LINE caught-up notification failed", err);
   }
 }
 
@@ -456,8 +456,10 @@ async function runReminder(s: LineSettings, { date, hour }: Clock) {
   if (!(await lineRepository.claimReminder(date))) return { status: "already-checked" as const };
   const missing = await missingStores(date);
   if (missing.length === 0) return { status: "all-recorded" as const };
-  await recordingScoreRepository.markReminded(missing.map((st) => st.id), date);
-  return { status: "sent" as const, ...(await sendToRecipients(s, reminderLines(date, missing, s.appUrl))) };
+  const result = await sendToRecipients(s, reminderLines(date, missing, s.appUrl));
+  // Only a reminder someone received can be answered (and earn a point).
+  if (result.sent > 0) await scoresRepository.markReminded(missing.map((st) => st.id), date);
+  return { status: "sent" as const, ...result };
 }
 
 async function runDailySummary(s: LineSettings, { date, hour }: Clock) {
