@@ -14,6 +14,7 @@ means adding a file there and one line here.
 - [Fixed costs](docs/features/fixed-costs.md): per day, per month, or % of sales, carried by each day automatically.
 - [Today and History](docs/features/today-and-history.md): a day's profit and entries; a month of entries, with search and filters.
 - [Reports and business analysis](docs/features/reports.md): monthly totals, charts, KPIs and advice.
+- [Break-even (จุดคุ้มทุน)](docs/features/break-even.md): per store, the sales needed per day to break even, a คุ้ม / เฉียด / ขาดทุน verdict with reasons, and what-if numbers.
 - [Activity log](docs/features/activity-log.md): who created, changed or deleted what, and when.
 - [Recipe costing](docs/features/recipe-costing.md): ingredient prices and recipes give the planned cost per piece; ingredient photos, brand and shop, and a shopping list per shop.
 - [LINE notifications](docs/features/line-notifications.md): a reminder to record on opening days, items waiting for review, and a daily profit summary in LINE.

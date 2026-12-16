@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middlewares/auth";
 import { auditRoutes } from "./audit.routes";
 import { authRoutes } from "./auth.routes";
+import { breakEvenRoutes } from "./breakEven.routes";
 import { categoriesRoutes } from "./categories.routes";
 import { fixedCostsRoutes } from "./fixedCosts.routes";
 import { quickEntriesRoutes } from "./quickEntries.routes";
@@ -34,6 +35,7 @@ apiRoutes.use("/categories", categoriesRoutes);
 apiRoutes.use("/transactions", transactionsRoutes);
 apiRoutes.use("/fixed-costs", fixedCostsRoutes);
 apiRoutes.use("/reports", reportsRoutes);
+apiRoutes.use("/break-even", breakEvenRoutes);
 apiRoutes.use("/ingredients", ingredientsRoutes);
 apiRoutes.use("/recipes", recipesRoutes);
 apiRoutes.use("/media", mediaRoutes); // uploads are admin only
