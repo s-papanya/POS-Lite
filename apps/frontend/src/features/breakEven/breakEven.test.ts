@@ -97,6 +97,13 @@ describe('explain', () => {
     expect(e.advice.some((a) => a.includes('วันที่ขายได้น้อยกว่าวันละ 500 บาท ปิดร้านจะขาดทุนน้อยกว่า'))).toBe(true)
   })
 
+  it('asks for fixed costs or numbers instead of a 0-baht target when there is nothing to go on', () => {
+    const s = base(null, { costs: [] })
+    expect(explain(s, computeBreakEven(s)).headline).toContain('ยังไม่มีค่าใช้จ่ายคงที่และข้อมูลยอดขายยังน้อย')
+    const withCosts = base(null)
+    expect(explain(withCosts, computeBreakEven(withCosts)).headline).toContain('ต้องขายให้ได้วันละ 1,307 บาท')
+  })
+
   it('gives the sales needed for a safe margin when close, and no advice when good', () => {
     const close = base(1400)
     expect(explain(close, computeBreakEven(close)).advice[0]).toBe('ถ้าขายได้วันละ 1,537 บาท ขึ้นไป จะมีกำไรเผื่อไว้ 15%')

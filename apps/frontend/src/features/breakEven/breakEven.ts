@@ -141,6 +141,8 @@ export function explain(s: Scenario, r: BreakEven): Explanation {
     headline = 'ต้นทุนต่อการขายสูงกว่ายอดขาย ขายมากเท่าไหร่ก็ไม่คุ้มทุน'
   } else if (s.openDays <= 0) {
     headline = 'ใส่จำนวนวันที่เปิดร้านต่อเดือนก่อน จึงจะคำนวณยอดขายต่อวันได้'
+  } else if (sales === null && r.monthlyFixed === 0) {
+    headline = 'ยังไม่มีค่าใช้จ่ายคงที่และข้อมูลยอดขายยังน้อย ตั้งค่าใช้จ่ายคงที่ หรือลองใส่ตัวเลขด้านล่าง'
   } else if (sales === null) {
     headline = `ต้องขายให้ได้วันละ ${baht(r.breakEvenDaily!)} จึงจะคุ้มทุน (ข้อมูลยอดขายยังน้อย ลองใส่ยอดขายที่คาดไว้)`
   } else if (r.verdict === 'good') {
