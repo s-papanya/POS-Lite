@@ -4,23 +4,28 @@ import { useApi } from '../../hooks/useApi'
 import type { Ingredient, Recipe } from '../../types/api'
 import { Button, Card, ErrorText, Loading, PageTitle, Segmented } from '../../components/ui'
 import { useAuth } from '../../features/auth/authContext'
-import { byId, costPerUnit, costRatioTone, formatCost, recipeCost } from '../../features/recipes/costing'
+import { byId, costPerUnit, costRatioTone, formatCost, piecesPerPack, recipeCost } from '../../features/recipes/costing'
 import { IngredientForm } from '../../features/recipes/IngredientForm'
 import { RecipeForm } from '../../features/recipes/RecipeForm'
+import { ShoppingList } from '../../features/recipes/ShoppingList'
+import { RecipeMethod } from '../../features/recipes/RecipeMethod'
 import { formatMoney, formatPercent, formatShortDate, dateOfTimestamp } from '../../utils/format'
 
-type Tab = 'recipes' | 'ingredients'
+type Tab = 'recipes' | 'ingredients' | 'shopping'
 
 const toneClass = { good: 'bg-emerald-50 text-income', warn: 'bg-amber-50 text-amber-800', bad: 'bg-red-50 text-expense' }
 
 function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; ingredients: Map<number, Ingredient>; canEdit: boolean; onEdit: () => void }) {
   const [open, setOpen] = useState(false)
   const cost = recipeCost(recipe, ingredients)
+  const perPack = piecesPerPack(recipe, ingredients)
+  const piecesOf = new Map(perPack.lines.map((l) => [l.ingredient.id, l.pieces]))
   const unit = recipe.yieldUnit
   return (
     <li className="rounded-xl border border-stone-200">
       <button type="button" className="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="min-w-0">
+        {recipe.photo && <img src={recipe.photo.url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />}
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{recipe.name}</span>
           <span className="block text-xs text-stone-500">
             ทำ 1 ครั้งได้ {Number(recipe.yieldQty).toLocaleString('th-TH')} {unit}
@@ -41,16 +46,23 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
       </button>
       {open && (
         <div className="space-y-2 border-t border-stone-200 p-3 text-sm">
+          {recipe.photo && <img src={recipe.photo.url} alt={recipe.name} className="aspect-[4/3] w-full rounded-xl object-cover" />}
           {cost.lines.length === 0 ? (
             <p className="text-stone-500">ยังไม่ได้ใส่วัตถุดิบ</p>
           ) : (
             <ul className="space-y-1">
               {[...cost.lines].sort((a, b) => b.cost - a.cost).map((l) => (
                 <li key={l.ingredient.id} className="flex justify-between gap-2">
-                  <span className="min-w-0 truncate">
-                    {l.ingredient.name}{' '}
-                    <span className="text-stone-500">
-                      {l.quantity.toLocaleString('th-TH')} {l.ingredient.unit}
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {l.ingredient.name}{' '}
+                      <span className="text-stone-500">
+                        {l.quantity.toLocaleString('th-TH')} {l.ingredient.unit}
+                      </span>
+                    </span>
+                    <span className="block text-xs text-stone-500">
+                      1 แพ็ก ({Number(l.ingredient.packSize).toLocaleString('th-TH')} {l.ingredient.unit}) พอทำ ~
+                      {(piecesOf.get(l.ingredient.id) ?? 0).toLocaleString('th-TH')} {unit}
                     </span>
                   </span>
                   <span className="shrink-0 tabular-nums">
@@ -63,6 +75,16 @@ function RecipeCard({ recipe, ingredients, canEdit, onEdit }: { recipe: Recipe; 
               ))}
             </ul>
           )}
+          {perPack.limit && (
+            <p className="rounded-lg bg-stone-50 px-2 py-1.5 text-xs text-stone-600">
+              ซื้ออย่างละ 1 แพ็ก ทำได้ประมาณ{' '}
+              <span className="font-semibold text-stone-900">
+                {perPack.limit.pieces.toLocaleString('th-TH')} {unit}
+              </span>
+              {perPack.lines.length > 1 && ` · ${perPack.limit.ingredient.name}หมดก่อน`}
+            </p>
+          )}
+          <RecipeMethod recipe={recipe} ingredients={ingredients} />
           <dl className="grid grid-cols-2 gap-1 border-t border-stone-100 pt-2">
             <dt className="text-stone-500">ต้นทุนต่อครั้ง</dt>
             <dd className="text-right tabular-nums">฿{formatCost(cost.batchCost)}</dd>
@@ -117,6 +139,7 @@ export function RecipesPage() {
         options={[
           { value: 'recipes', label: 'สูตรขนม' },
           { value: 'ingredients', label: 'วัตถุดิบ' },
+          { value: 'shopping', label: 'ต้องซื้อ' },
         ]}
       />
       <ErrorText message={error} />
@@ -150,10 +173,12 @@ export function RecipesPage() {
         </Card>
       )}
 
+      {data && tab === 'shopping' && <ShoppingList recipes={data.recipes} ingredients={data.ingredients} />}
+
       {data && tab === 'ingredients' && (
         <Card className="space-y-3">
           <p className="text-sm text-stone-500">
-            ใส่ราคาตามที่ซื้อจริง เมื่อราคาเปลี่ยนให้แก้ที่นี่ที่เดียว ต้นทุนของทุกสูตรจะคำนวณใหม่ให้
+            ใส่ราคาตามที่ซื้อจริง เมื่อราคาเปลี่ยนให้แก้ที่นี่ที่เดียว ต้นทุนของทุกสูตรจะคำนวณใหม่ให้ ใส่รูป ยี่ห้อ และร้านไว้ คนไปซื้อจะได้ซื้อถูกของ
           </p>
           <ul className="space-y-2">
             {data.ingredients.map((i) =>
@@ -169,11 +194,19 @@ export function RecipesPage() {
                     onClick={() => setEditing(i.id)}
                     className="flex w-full items-center justify-between gap-3 rounded-xl border border-stone-200 px-3 py-2 text-left disabled:cursor-default"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{i.name}</span>
+                    {i.photo ? (
+                      <img src={i.photo.url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <span className="size-12 shrink-0 rounded-lg bg-stone-100" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {i.name}
+                        {i.brand && <span className="font-normal text-stone-500"> · {i.brand}</span>}
+                      </span>
                       <span className="block truncate text-xs text-stone-500">
-                        {Number(i.packSize).toLocaleString('th-TH')} {i.unit} ราคา {formatMoney(i.packPrice)} บาท · อัปเดต{' '}
-                        {formatShortDate(dateOfTimestamp(i.updatedAt))}
+                        {Number(i.packSize).toLocaleString('th-TH')} {i.unit} ราคา {formatMoney(i.packPrice)} บาท
+                        {i.shop ? ` · ${i.shop}` : ''} · อัปเดต {formatShortDate(dateOfTimestamp(i.updatedAt))}
                       </span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">

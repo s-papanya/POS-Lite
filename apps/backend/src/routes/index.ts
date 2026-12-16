@@ -7,6 +7,7 @@ import { fixedCostsRoutes } from "./fixedCosts.routes";
 import { quickEntriesRoutes } from "./quickEntries.routes";
 import { ingredientsRoutes, recipesRoutes } from "./recipes.routes";
 import { lineRoutes, lineWebhookRoutes } from "./line.routes";
+import { mediaRoutes } from "./media.routes";
 import { reportsRoutes } from "./reports.routes";
 import { storesRoutes } from "./stores.routes";
 import { storeClosuresRoutes } from "./storeClosures.routes";
@@ -35,6 +36,7 @@ apiRoutes.use("/fixed-costs", fixedCostsRoutes);
 apiRoutes.use("/reports", reportsRoutes);
 apiRoutes.use("/ingredients", ingredientsRoutes);
 apiRoutes.use("/recipes", recipesRoutes);
+apiRoutes.use("/media", mediaRoutes); // uploads are admin only
 apiRoutes.use("/quick-entries", quickEntriesRoutes); // approving is admin only
 apiRoutes.use("/users", usersRoutes); // admin only
 apiRoutes.use("/audit-logs", auditRoutes); // admin only

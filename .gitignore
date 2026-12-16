@@ -1,4 +1,6 @@
 node_modules
+# Uploaded photos in DEV (MEDIA_DIR)
+apps/backend/uploads/
 dist/
 .env
 .env.*

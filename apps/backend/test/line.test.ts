@@ -306,7 +306,7 @@ describe("daily summary", () => {
   it("the Lambda runs it when EventBridge Scheduler calls with the task payload", async () => {
     const result = await handler({ task: "scheduled-tasks" }, {});
     expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body!)).toEqual({ reminder: { status: "off" }, dailySummary: { status: "off" } });
+    expect(JSON.parse(result.body!)).toEqual({ reminder: { status: "off" }, dailySummary: { status: "off" }, media: { removed: 0 } });
   });
 
   it("settings are validated", async () => {

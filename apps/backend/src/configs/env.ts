@@ -23,4 +23,8 @@ export const env = {
   originSecret: process.env.ORIGIN_SECRET || null,
   /** Header holding the client IP set by a trusted CDN, e.g. cloudfront-viewer-address. */
   clientIpHeader: process.env.CLIENT_IP_HEADER || null,
+  /** S3 bucket for uploaded photos and videos (AWS). Unset: files go to `mediaDir` on this machine. */
+  mediaBucket: process.env.MEDIA_BUCKET || null,
+  /** Folder for uploaded files when there is no bucket (DEV, single server). */
+  mediaDir: process.env.MEDIA_DIR || "uploads",
 };

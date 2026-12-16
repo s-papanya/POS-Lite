@@ -58,3 +58,35 @@ export function formatCost(value: number): string {
 }
 
 export const byId = (ingredients: Ingredient[]) => new Map(ingredients.map((i) => [i.id, i]))
+
+/** Whole pieces, ignoring float noise (2.9999999 → 3, not 2). */
+const wholePieces = (n: number) => Math.floor(n + 1e-9)
+
+export interface PackYield {
+  ingredient: Ingredient
+  /** Batches one pack of this ingredient is enough for. */
+  batches: number
+  /** Pieces those batches make (rounded down). */
+  pieces: number
+}
+
+/**
+ * "Buy one pack, make about how many?": for each ingredient, how far one pack goes, and which runs
+ * out first if one pack of everything is bought. Assumes the recipe scales linearly.
+ */
+export function piecesPerPack(
+  recipe: { items: RecipeItem[]; yieldQty: string },
+  ingredients: Map<number, Ingredient>,
+): { lines: PackYield[]; limit: PackYield | null } {
+  const yieldQty = Number(recipe.yieldQty)
+  const lines: PackYield[] = []
+  for (const item of recipe.items) {
+    const ingredient = ingredients.get(item.ingredientId)
+    const quantity = Number(item.quantity)
+    if (!ingredient || !(quantity > 0) || !(yieldQty > 0)) continue
+    const batches = Number(ingredient.packSize) / quantity
+    lines.push({ ingredient, batches, pieces: wholePieces(batches * yieldQty) })
+  }
+  const limit = lines.reduce<PackYield | null>((min, l) => (min === null || l.batches < min.batches ? l : min), null)
+  return { lines, limit }
+}

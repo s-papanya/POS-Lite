@@ -56,6 +56,12 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   origin {
+    origin_id                = "media"
+    domain_name              = aws_s3_bucket.media.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
+  }
+
+  origin {
     origin_id   = "api"
     domain_name = replace(replace(aws_lambda_function_url.api.function_url, "https://", ""), "/", "")
 
@@ -81,6 +87,17 @@ resource "aws_cloudfront_distribution" "site" {
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
     compress                 = true
+  }
+
+  # Uploaded photos and videos (media.tf). Names are random and never reused, so cache them long.
+  ordered_cache_behavior {
+    path_pattern           = "/media/*"
+    target_origin_id       = "media"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    cache_policy_id        = data.aws_cloudfront_cache_policy.optimized.id
+    compress               = false
   }
 
   default_cache_behavior {
