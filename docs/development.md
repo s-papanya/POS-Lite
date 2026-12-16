@@ -60,9 +60,10 @@ To change the schema, add a new file such as `apps/backend/database/migrations/0
 - **Backend** (`apps/backend/test/`) tests against a real PostgreSQL database, because the profit and fixed-cost rules live in SQL. It covers:
   - daily, open-days-only, monthly and %-of-sales costs, and start/end dates
   - category, monthly and per-store totals
+  - the break-even inputs (sales window, fixed-cost rules in force, planned opening days)
   - login, sessions, roles, validation and the activity log
   - the Lambda handler
-- **Frontend** (`apps/frontend/src/**/*.test.ts`) tests date helpers, the previous-month comparison and the business analysis.
+- **Frontend** (`apps/frontend/src/**/*.test.ts`) tests date helpers, the previous-month comparison, the business analysis, and the break-even and what-if math.
 
 The backend tests use `TEST_DATABASE_URL`, which defaults to a `pos_lite_test` database on the Docker Compose Postgres. They create the database if needed and **wipe and re-migrate it on every run**. As a safeguard, they refuse to run against any database whose name does not end in `_test`. With `docker compose up -d` running, `npm test` works as is.
 
