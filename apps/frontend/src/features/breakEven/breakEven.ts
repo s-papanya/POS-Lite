@@ -183,7 +183,7 @@ export function explain(s: Scenario, r: BreakEven): Explanation {
       const target = r.verdict === 'loss' ? r.breakEvenDaily : r.breakEvenDaily / (1 - CLOSE_MARGIN)
       advice.push(
         r.verdict === 'loss'
-          ? `ขายเพิ่มอีกวันละ ${baht(target - sales)} (${pct((target - sales) / sales)}) ก็จะคุ้มทุน`
+          ? `ขายเพิ่มอีกวันละ ${baht(target - sales)}${sales > 0 ? ` (${pct((target - sales) / sales)})` : ''} ก็จะคุ้มทุน`
           : `ถ้าขายได้วันละ ${baht(target)} ขึ้นไป จะมีกำไรเผื่อไว้ ${pct(CLOSE_MARGIN)}`,
       )
     }

@@ -91,6 +91,14 @@ describe('explain', () => {
     expect(e.advice.some((a) => a.startsWith('ตอนนี้ยอดขายยังช่วยจ่ายค่าใช้จ่ายคงที่ได้ 77%'))).toBe(true)
   })
 
+  it('handles a what-if of zero sales without a percentage', () => {
+    const s = base(0)
+    const e = explain(s, computeBreakEven(s))
+    expect(computeBreakEven(s).verdict).toBe('loss')
+    expect(e.advice).toContain('ขายเพิ่มอีกวันละ 1,307 บาท ก็จะคุ้มทุน')
+    expect(e.advice.join(' ')).not.toMatch(/Infinity|NaN/)
+  })
+
   it('warns when a day of sales does not even pay that day’s wages', () => {
     const s = base(400)
     const e = explain(s, computeBreakEven(s))
